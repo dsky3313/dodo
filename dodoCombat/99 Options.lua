@@ -272,7 +272,7 @@ dodo.RegisterOption("전투", function(category)
     B(dodo.UI:SettingsSectionHeader(category, "블러드 & 전투부활"))
 
     local bb_init, bb_setting = dodo.UI:SettingsCheckbox(category, "useBloodBrez", "블러드 & 전투부활",
-        "블러드 디버프와 전투부활 현황을 추적합니다.",
+        "블러드 디버프와 전투부활 현황을 추적합니다.\n\n블러드 사용가능 알림은 인스턴스 안에서만 표시됩니다.",
         true, function(val)
             if dodoDB then dodoDB.useBloodBrez = val end
             if dodo.BloodBrez then dodo.BloodBrez() end

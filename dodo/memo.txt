@@ -1,4 +1,7 @@
 claude --dangerously-skip-permissions
+
+bundle exec jekyll serve --livereload
+
 -- ==============================
 -- Inspired
 -- ==============================

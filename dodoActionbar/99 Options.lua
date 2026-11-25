@@ -483,7 +483,7 @@ dodo.RegisterOption("행동 단축바", function(category)
                 if dodoDB then dodoDB[key] = selected end
                 if dodo.ActionbarInvalidatePotionCache then dodo.ActionbarInvalidatePotionCache() end
                 if dodo.ActionbarApplyPotionProc then dodo.ActionbarApplyPotionProc() end
-            end, "물약을 사용할 수 있는 상태일 때, \n물약 아이콘에 알림 효과를 표시합니다.")
+            end, "물약을 사용할 수 있는 상태일 때, \n물약 아이콘에 알림 효과를 표시합니다.\n\n물약 사용가능 알림은 인스턴스 안에서만 표시됩니다.")
             T(pot_init)
 
             local _pot_sid = "dodo_ab_pot_dd"

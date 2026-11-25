@@ -147,7 +147,8 @@ local function update_bloodlust()
             blood_icon.cooldown:Clear()
             blood_icon.Name:SetText("")
         end
-        update_ready(UnitAffectingCombat("player") and true or false)
+        -- 인스턴스 안 + 전투 중일 때만 사용가능 알림
+        update_ready((IsInInstance() and UnitAffectingCombat("player")) and true or false)
     end
 end
 

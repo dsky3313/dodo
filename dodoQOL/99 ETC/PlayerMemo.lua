@@ -270,7 +270,7 @@ end
 -- LFG 파싱 헬퍼
 -- ==============================
 local function parse_lfg_leader(leader_name)
-    if not leader_name or leader_name == "" then return nil, nil end
+    if not leader_name or issecretvalue(leader_name) or leader_name == "" then return nil, nil end
     local list = dodoDBmemo.playerMemoList
     if not list then return nil, nil end
     local name, realm = leader_name:match("^(.+)-(.+)$")

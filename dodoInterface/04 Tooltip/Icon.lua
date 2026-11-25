@@ -44,6 +44,7 @@ end
 -- 콜백 핸들러
 -- ==============================
 local function process_item_icon(tooltip, data)
+    if tooltip:IsForbidden() then return end
     if dodoDB.enableInterface == false or dodoDB.useTooltipIcon == false then return end
     if tooltip.IsEmbedded then return end
     if not GetItemInfo then return end
@@ -62,6 +63,7 @@ local function process_item_icon(tooltip, data)
 end
 
 local function process_spell_icon(tooltip, data)
+    if tooltip:IsForbidden() then return end
     if dodoDB.enableInterface == false or dodoDB.useTooltipIcon == false then return end
     if not GetSpellInfo then return end
 
@@ -79,6 +81,7 @@ local function process_spell_icon(tooltip, data)
 end
 
 local function process_macro_icon(tooltip, data)
+    if tooltip:IsForbidden() then return end
     if dodoDB.enableInterface == false or dodoDB.useTooltipIcon == false then return end
     if not GetMacroSpellID or not GetSpellInfo then return end
 

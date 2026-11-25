@@ -404,7 +404,7 @@ local function style_row(row, cfg)
 	row.span:SetPoint('TOPLEFT', row, 'TOPLEFT', -(h + 3 + stack.ROOM), stack.HIGH / 2)
 	row.span:SetPoint('BOTTOMRIGHT', row, 'BOTTOMRIGHT', stack.OUT, -stack.HIGH / 2)
 	row.mark:ClearAllPoints()
-	row.mark:SetPoint('CENTER', row.icon, 'CENTER', 0, 0) -- dodo: 파티프레임과 겹치지 않게 차단기 아이콘 위에 겹침
+	row.mark:SetPoint('LEFT', row.bar, 'RIGHT', 2, 0) -- dodo: 바 오른쪽 바깥에 표시
 	row.mark:SetSize(h, h)
 	row.mark:SetShown((cfg.showMark and row.hasMark) and true or false)
 	local left = 0

@@ -93,6 +93,7 @@ end
 -- 콜백 핸들러
 -- ==============================
 local function handle_unit_id(tooltip, data)
+    if tooltip:IsForbidden() then return end
     if dodoDB.enableInterface == false or dodoDB.useTooltipID == false then return end
     if not data or check_restricted_data(data) then return end
     
@@ -109,6 +110,7 @@ local function handle_unit_id(tooltip, data)
 end
 
 local function handle_item_id(tooltip, data)
+    if tooltip:IsForbidden() then return end
     if dodoDB.enableInterface == false or dodoDB.useTooltipID == false then return end
     if tooltip.IsEmbedded then return end
     has_drawn_divider = true
@@ -124,6 +126,7 @@ local function handle_item_id(tooltip, data)
 end
 
 local function handle_spell_id(tooltip, data)
+    if tooltip:IsForbidden() then return end
     if dodoDB.enableInterface == false or dodoDB.useTooltipID == false then return end
     has_drawn_divider = true
     
@@ -139,6 +142,7 @@ local function handle_spell_id(tooltip, data)
 end
 
 local function handle_generic_id(tooltip, data)
+    if tooltip:IsForbidden() then return end
     if dodoDB.enableInterface == false or dodoDB.useTooltipID == false then return end
     has_drawn_divider = true
     local label = tooltip_id_labels[data.type] or "ObjectID"
