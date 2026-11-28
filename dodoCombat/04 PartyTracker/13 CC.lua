@@ -443,6 +443,9 @@ local function layout(g, cfg)
 		local on = i <= n
 		if on then
 			kit.Lay(c, c.who, c.m, bar.frame, i, n, lay)
+			-- dodo: 이름 글꼴/크기는 GameFontHighlight 기준 (외곽선 유지)
+			local path, height = GameFontHighlight:GetFont()
+			c.who:SetFont(path, height, 'OUTLINE')
 			-- dodo: 이름 표시 방식 (파티원명 ↔ 스킬명)
 			if cfg['nameMode' .. g] == 'SPELL' and c.who:IsShown() then
 				local id = c.t and c.t.def.id

@@ -2940,12 +2940,12 @@ ns.PTCKit = {
 			return
 		end
 		who:SetFont(o.font, o.nameSize, 'OUTLINE')
-		who:SetTextColor(ns.ClassRGB(m.class, 1))
+		-- who:SetTextColor(ns.ClassRGB(m.class, 1)) -- dodo: 이름 직업색 끔
 		who:ClearAllPoints()
 		if o.below then
 			who:SetPoint('TOP', c, 'BOTTOM', 0, -1)
 		else
-			who:SetPoint('BOTTOM', c, 'BOTTOM', 0, 2)
+			who:SetPoint('BOTTOM', c, 'BOTTOM', 0, 0)
 		end
 		who:SetWidth(step)
 		if not pcall(who.SetText, who, ns.Letters(m.name, o.letters)) then who:SetText('') end

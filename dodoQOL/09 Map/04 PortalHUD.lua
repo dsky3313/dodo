@@ -11,7 +11,7 @@ local dodo = _G.dodo
 dodoDB = dodoDB or {}
 
 local Config = {
-    hudScale       = 3,
+    hudScale       = 2,
     iconSize       = 50,
     fovScale       = 2,     -- 90 / FOV(45)
     verticalOffset = 0.02,
@@ -77,6 +77,7 @@ local Locations = {
     -- 시간의 길
     {
         mapID = 2266,
+        hudScale = 2.2,
         verticalOffset = 0.06,
         slots = {
             [1] = { x = 0.6464, y = 0.4409 }, -- 좌측

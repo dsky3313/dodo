@@ -15,8 +15,9 @@ local PinIcon = {
     auction   = { atlas = "Auctioneer",                         name = "경매장" },
     bank      = { atlas = "Banker",                             name = "은행" },
     crafting  = { atlas = "Professions-Crafting-Orders-Icon",   name = "주문제작" },
-    delve     = { atlas = "poi-islands-table",                  name = "구렁" },
+    delve     = { atlas = "poi-islands-table",                  name = "구렁본부" },
     dummy     = { atlas = "Tormentors-Event",                   name = "허수아비", scale = 1.4 },
+    flight    = { atlas = "FlightMaster",                       name = "비행조련사" },
     inn       = { atlas = "Innkeeper",                          name = "여관" },
     portal_a  = { atlas = "TaxiNode_Continent_Alliance",        name = "차원문", scale = 1.4 },
     portal_at = { atlas = "TaxiNode_Continent_Alliance_Timed",  name = "차원문", scale = 1.4 },
@@ -35,14 +36,70 @@ local PinDefs = {
         { x=0.6116, y=0.7453, icon=PinIcon.inn },
         { x=0.7474, y=0.1749, icon=PinIcon.portal_a, name="대격변 차원문", desc="바쉬르, 심원의 영지, 울둠, 톨 바라드, 하이잘, 황혼의고원" },
     },
+    [539] = { -- 어둠달 골짜기
+        { x=0.3287, y=0.1554, icon=PinIcon.portal_a, name="아쉬란 차원문" },
+    },
+    [572] = { -- 드레노어
+        { x=0.7163, y=0.4921, icon=PinIcon.portal_a, name="스톰윈드 차원문" },
+        { x=0.5356, y=0.6087, icon=PinIcon.portal_a, name="아쉬란 차원문" },
+    },
+    [582] = { -- 주둔지 (얼라)
+        { x=0.7019, y=0.2748, icon=PinIcon.portal_a, name="아쉬란 차원문" },
+    },
+    [588] = { -- 아쉬란
+        { x=0.4387, y=0.8850, icon=PinIcon.portal_a, name="스톰윈드 차원문" },
+    },
+    [622] = { -- 폭풍방패
+        { x=0.6077, y=0.3782, icon=PinIcon.portal_a, name="스톰윈드 차원문" },
+        { x=0.3054, y=0.4841, icon=PinIcon.flight },
+    },
+    [627] = { -- 달라란 (부서진 섬)
+        { x=0.3957, y=0.6317, icon=PinIcon.portal_a, name="스톰윈드 차원문" },
+    },
     [876] = { -- 쿨 티라스
-        { x=0.6141, y=0.4986, icon=PinIcon.portal_a, name="보랄러스 차원문", desc="스톰윈드, 아이언포지, 엑소다르" },
+        { x=0.6141, y=0.4986, icon=PinIcon.portal_a, name="보랄러스 차원문의 방", desc="스톰윈드, 아이언포지, 엑소다르" },
     },
     [895] = { -- 티라가드 해협
-        { x=0.7436, y=0.2412, icon=PinIcon.portal_a, name="보랄러스 차원문", desc="스톰윈드, 아이언포지, 엑소다르" },
+        { x=0.7436, y=0.2412, icon=PinIcon.portal_a, name="보랄러스 차원문의 방", desc="스톰윈드, 아이언포지, 엑소다르" },
     },
     [1161] = { -- 보랄러스
-        { x=0.7032, y=0.1796, icon=PinIcon.portal_a, name="보랄러스 차원문", desc="스톰윈드, 아이언포지, 엑소다르" },
+        { x=0.7032, y=0.1796, icon=PinIcon.portal_a, name="보랄러스 차원문의 방", desc="스톰윈드, 아이언포지, 엑소다르" },
+    },
+    [1543] = { -- 나락
+        { x=0.4246, y=0.4212, icon=PinIcon.portal_n, name="오리보스 차원문" },
+        { x=0.4816, y=0.3950, icon=PinIcon.portal_n, name="토르가스트 차원문" },
+    },
+    [1670] = { -- 오리보스
+        { x=0.6048, y=0.2969, icon=PinIcon.bank },
+        { x=0.6413, y=0.5039, icon=PinIcon.inn },
+        { x=0.2087, y=0.4568, icon=PinIcon.portal_a, name="스톰윈드 차원문" },
+        { x=0.2082, y=0.5483, icon=PinIcon.portal_h, name="오그리마 차원문" },
+    },
+    [1970] = { -- 제레스 모르티스
+        { x=0.3399, y=0.6837, icon=PinIcon.portal_n, name="오리보스 차원문" },
+        { x=0.4745, y=0.8762, icon=PinIcon.tier },
+    },
+    [2025] = { -- 탈드라서스
+        { x=0.5981, y=0.5371, icon=PinIcon.tier },
+    },
+    [2112] = { -- 발드라켄
+        { x=0.4501, y=0.5858, icon=PinIcon.auction },
+        { x=0.5518, y=0.5748, icon=PinIcon.bank },
+        { x=0.3489, y=0.6158, icon=PinIcon.crafting },
+        { x=0.4059, y=0.4515, icon=PinIcon.dummy },
+        { x=0.4841, y=0.4977, icon=PinIcon.inn },
+        { x=0.5542, y=0.4584, icon=PinIcon.portal_n, name="발드라켄 차원문의 방", desc="스톰윈드, 오그리마" },
+        { x=0.4573, y=0.5605, icon=PinIcon.upgrade },
+    },
+    [2339] = { -- 도르노갈
+        { x=0.5584, y=0.4859, icon=PinIcon.auction },
+        { x=0.5219, y=0.4588, icon=PinIcon.bank },
+        { x=0.5805, y=0.5644, icon=PinIcon.crafting },
+        { x=0.4761, y=0.4444, icon=PinIcon.delve },
+        { x=0.6010, y=0.7644, icon=PinIcon.dummy },
+        { x=0.4537, y=0.4743, icon=PinIcon.inn },
+        { x=0.5001, y=0.5418, icon=PinIcon.tier },
+        { x=0.5132, y=0.4211, icon=PinIcon.upgrade },
     },
     [2393] = { -- 실버문 (한밤)
         { x=0.5031, y=0.7489, icon=PinIcon.auction },
@@ -140,6 +197,7 @@ end
 -- 기능 4: 핀 위치 및 표시 업데이트
 -- ==============================
 local function update_pins()
+    last_canvas_scale = 0 -- 새로 표시한 핀의 크기를 다시 계산
     local is_enabled = (dodoDB and dodo.QOLIsEnabled("enableWorldMapIcon"))
     local map_id     = WorldMapFrame:GetMapID()
     local visible    = WorldMapFrame:IsVisible()
