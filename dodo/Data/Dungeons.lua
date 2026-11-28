@@ -5,25 +5,29 @@
 local addonName, dodo = ...
 
 ---@class DungeonExp
----@field iconID number 확장팩 아이콘 텍스처
+---@field spellID number 확장팩 아이콘으로 쓸 주문 ID
 ---@field category string 확장팩 식별자
 ---@field name string 표시명
+---@field faction string? "Alliance" | "Horde" (진영별 아이콘이 다를 때만)
 
 ---@type DungeonExp[]
 dodo.DungeonExps = {
-    { iconID = 135763,  category = "Classic", name = "오리지널" },
-    { iconID = 135760,  category = "BC",      name = "불성"     },
-    { iconID = 237509,  category = "WoL",     name = "리분"     },
-    { iconID = 462340,  category = "CATA",    name = "대격변"   },
-    { iconID = 851298,  category = "MoP",     name = "판다"     },
-    { iconID = 1535376, category = "WoD",     name = "드레노어" },
-    { iconID = 1535374, category = "Legion",  name = "군단"     },
-    { iconID = 2176535, category = "BfA",     name = "격아"     },
-    { iconID = 3847780, category = "SL",      name = "어둠땅"   },
-    { iconID = 4661645, category = "DF",      name = "용군단"   },
-    { iconID = 5901551, category = "TWW",     name = "내부전쟁" },
-    { iconID = 7294993, category = "MN",      name = "한밤"     },
-    { iconID = 132311,  category = "ETC",     name = "기타"     },
+    { spellID = 3561,   category = "Classic", name = "오리지널", faction = "Alliance" }, -- 얼라
+    { spellID = 3567,   category = "Classic", name = "오리지널", faction = "Horde"    }, -- 호드
+    { spellID = 33690,  category = "BC",      name = "불성"     },
+    { spellID = 53140,  category = "WoL",     name = "리분"     },
+    { spellID = 88342,  category = "CATA",    name = "대격변"   },
+    { spellID = 132621, category = "MoP",     name = "판다"     },
+    { spellID = 176248, category = "WoD",     name = "드레노어", faction = "Alliance" }, -- 얼라
+    { spellID = 176242, category = "WoD",     name = "드레노어", faction = "Horde"    }, -- 호드
+    { spellID = 224869, category = "Legion",  name = "군단"     },
+    { spellID = 281403, category = "BfA",     name = "격아",     faction = "Alliance" }, -- 얼라
+    { spellID = 281404, category = "BfA",     name = "격아",     faction = "Horde"    }, -- 호드
+    { spellID = 344587, category = "SL",      name = "어둠땅"   },
+    { spellID = 395277, category = "DF",      name = "용군단"   },
+    { spellID = 446540, category = "TWW",     name = "내부전쟁" },
+    { spellID = 1259190,category = "MN",      name = "한밤"     },
+    { spellID = 459546, category = "ETC",     name = "기타"     },
 }
 
 -- lfgID 조회: /run print("선택된 던전 lfgID:", LFGListFrame.EntryCreation.selectedActivity)
@@ -61,7 +65,7 @@ dodo.Dungeons = {
     { name = "기공",     type = "item",  id = 87215,   category = "MoP" },
     { name = "모구샨",   type = "spell", id = 131222,  category = "MoP" },
     { name = "사원",     type = "spell", id = 131228,  category = "MoP" },
-    { name = "수도원", type = "spell", id = 131229,  category = "MoP" },
+    { name = "수도원",   type = "spell", id = 131229,  category = "MoP" },
     { name = "석양문",   type = "spell", id = 131225,  category = "MoP" },
     { name = "스칼로",   type = "spell", id = 131232,  category = "MoP" },
     { name = "양조장",   type = "spell", id = 131205,  category = "MoP" },

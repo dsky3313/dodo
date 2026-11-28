@@ -25,7 +25,9 @@ dodo.QOL_DEFAULTS = {
     enableLFGTimer        = true,
     useWorldMapCoords     = true,
     enableWorldMapIcon    = true,
-    useWowheadLink        = true,
+    enablePortalHUD       = true,
+    enablePortalRoom      = true,
+    useWowheadLink       = true,
     enableCharacterFrame  = true,
     useBrowseGroup        = true,  usePartyClass        = true,  enableQuickselect     = true,
     enableGossipID        = true,  enableGossipAutoSelect = true, enableKeystoneLindormi = true,
@@ -75,6 +77,8 @@ local function qol_update_module_state()
     if dodo.TalentLoadoutOrderUpdateVisual then dodo.TalentLoadoutOrderUpdateVisual() end
     if dodo.UpdateLFGTimer then dodo.UpdateLFGTimer() end
     if dodo.WorldMapIconUpdateVisual then dodo.WorldMapIconUpdateVisual() end
+    if dodo.PortalHUDUpdateVisual then dodo.PortalHUDUpdateVisual() end
+    if dodo.PortalRoomUpdateVisual then dodo.PortalRoomUpdateVisual() end
     if dodo.WowheadLink then dodo.WowheadLink() end
     if dodo.SkyridingUpdateVisual then dodo.SkyridingUpdateVisual() end
 end
@@ -287,7 +291,17 @@ dodo.RegisterOption("편의기능", function(category)
         D.enableWorldMapIcon, function(val)
             if dodo.WorldMapIconUpdateVisual then dodo.WorldMapIconUpdateVisual() end
         end))
-    T(dodo.UI:SettingsCheckbox(category, "useWowheadLink", "와우헤드 링크",
+    T(dodo.UI:SettingsCheckbox(category, "enablePortalHUD", "차원문 HUD",
+        "시간의 길에서 차원문 방향과 위치를 화면에 표시합니다.",
+        D.enablePortalHUD, function()
+            if dodo.PortalHUDUpdateVisual then dodo.PortalHUDUpdateVisual() end
+        end))
+    T(dodo.UI:SettingsCheckbox(category, "enablePortalRoom", "차원문의 방 지도",
+        "오그리마·스톰윈드 차원문의 방 NPC를 가까이서 대상으로 잡으면 안내 지도를 표시합니다.",
+        D.enablePortalRoom, function()
+            if dodo.PortalRoomUpdateVisual then dodo.PortalRoomUpdateVisual() end
+        end))
+    T(dodo.UI:SettingsCheckbox(category, "useWowheadLink","와우헤드 링크",
         "퀘스트,업적 창 하단에 와우헤드 링크 입력창을 표시합니다.",
         D.useWowheadLink, function()
             if dodo.WowheadLink then dodo.WowheadLink() end

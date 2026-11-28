@@ -42,6 +42,10 @@
 07 ObjectiveTracker/02 QuestItemHotkey.lua
 08 Bag/01 EquipSet.lua
 08 Bag/02 Token.lua
+09 Map/02 WorldMapCoords.lua
+09 Map/03 WorldMapIcon.lua
+09 Map/04 PortalHUD.lua
+09 Map/05 temp.lua
 99 ETC/Skyriding.lua
 99 ETC/Camera.lua
 99 ETC/ChatBubble.lua
@@ -55,7 +59,5 @@
 99 ETC/TimerLFG.lua
 99 ETC/WMarker.lua
 99 ETC/WowheadLink.lua
-99 ETC/WorldMapCoords.lua
-99 ETC/WorldMapIcon.lua
 99 ETC/PlayerMemo.lua
 99 ETC/TalentLoadoutOrder.lua

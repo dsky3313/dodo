@@ -147,6 +147,12 @@ dodo.ColorsQoL = {
         notEnchant = { r = 0.90, g = 0.10, b = 0.10, hex = "ffe51a1a" },
         Enchant    = { r = 0.00, g = 1.00, b = 0.60, hex = "ff00ff96" }, -- 채팅창 dodo 문구 색상.
     },
+    PortalRoom = {
+        Horde    = { r = 1.00, g = 0.04, b = 0.00, hex = "ffff0900" },
+        Alliance = { r = 0.00, g = 0.66, b = 1.00, hex = "ff00a9ff" },
+        Floor    = { r = 0.25, g = 0.25, b = 0.25, hex = "ff3f3f3f" },
+        Npc      = dodo.ColorsPrimary.Green,
+    },
 }
 
 dodo.ColorsNameplate = {

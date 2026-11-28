@@ -42,9 +42,15 @@ local col, row = 0, -1
 local current_category = ""
 local teleport_icons = {}
 
+-- 진영별 확장팩 아이콘 선택 (진영 미선택 캐릭터는 얼라이언스 기준)
+local exp_faction = UnitFactionGroup("player") == "Horde" and "Horde" or "Alliance"
 local exp_lookup = {}
+local exp_count = 0
 for _, info in ipairs(dodo.DungeonExps) do
-    exp_lookup[info.category] = info
+    if not (info.faction and info.faction ~= exp_faction) then
+        exp_lookup[info.category] = info
+        exp_count = exp_count + 1
+    end
 end
 
 local function set_color_from_table(obj, color_table, is_vertex)
@@ -61,8 +67,7 @@ end
 -- 디스플레이
 -- ==============================
 -- 동적 높이 계산
-local row_count = #dodo.DungeonExps
-local frame_height = math_abs(icon_config.START_Y) + (row_count * icon_config.ROW_HEIGHT) + 10
+local frame_height = math_abs(icon_config.START_Y) + (exp_count * icon_config.ROW_HEIGHT) + 10
 
 -- 프레임 크기 적용
 local teleport_frame = CreateFrame("Frame", "TeleportFrame", UIParent, "BackdropTemplate")
@@ -92,7 +97,7 @@ local icon_season_title = lib_icon:Create("TeleSeasonTitle", teleport_frame, {ic
 icon_season_title:SetPoint("TOPLEFT", teleport_frame, "TOPLEFT", season_btn_start_x, icon_config.START_Y)
 icon_season_title:ApplyConfig({
     type = "macro",
-    icon = 5868902,
+    icon = 1120721,
     label = "현재 시즌",
     fontsize = 11,
     fontposition = { "TOP", icon_season_title, "BOTTOM", 0, 3 },
@@ -130,7 +135,8 @@ for i, data in ipairs(dodo.Dungeons) do
             local icnoEXP = lib_icon:Create("tpEXP" .. data.category, teleport_frame, iconEXPConfig)
             icnoEXP:SetPoint("TOPLEFT", teleport_frame, "TOPLEFT", icon_config.ICON_X, icon_config.START_Y - (row * icon_config.ROW_HEIGHT))
             icnoEXP:ApplyConfig(iconEXPConfig)
-            icnoEXP.icon:SetTexture(expinfo and expinfo.iconID or 132311)
+            local exp_icon = expinfo and C_Spell.GetSpellTexture(expinfo.spellID)
+            icnoEXP.icon:SetTexture(exp_icon or 132311)
             local expFont, _, expOutline = icnoEXP.Name:GetFont()
             icnoEXP.Name:SetFont(expFont, (strlenutf8(expinfo.name) >= 4) and 11 or 12, expOutline)
         end

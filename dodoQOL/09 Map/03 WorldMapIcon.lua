@@ -8,19 +8,24 @@ dodoDB = dodoDB or {}
 local PinConfig = {
     size       = 20,
     scaleStart = 1.0,
-    scaleEnd   = 1.5,
+    scaleEnd   = 1.2,
 }
 
 local PinIcon = {
-    auction  = { atlas = "Auctioneer",                        name = "경매장" },
-    bank     = { atlas = "Banker",                            name = "은행" },
-    crafting = { atlas = "Professions-Crafting-Orders-Icon",  name = "주문제작" },
-    delve    = { atlas = "poi-islands-table",                 name = "구렁" },
-    dummy    = { atlas = "Tormentors-Event",                  name = "허수아비", scale = 1.3 },
-    inn      = { atlas = "Innkeeper",                         name = "여관" },
-    portal_t = { atlas = "TaxiNode_Continent_Alliance_Timed", name = "차원문" },
-    tier     = { atlas = "CreationCatalyst-32x32",            name = "티어변환" },
-    upgrade  = { atlas = "UpgradeItem-32x32",                 name = "아이템 강화" },
+    auction   = { atlas = "Auctioneer",                         name = "경매장" },
+    bank      = { atlas = "Banker",                             name = "은행" },
+    crafting  = { atlas = "Professions-Crafting-Orders-Icon",   name = "주문제작" },
+    delve     = { atlas = "poi-islands-table",                  name = "구렁" },
+    dummy     = { atlas = "Tormentors-Event",                   name = "허수아비", scale = 1.4 },
+    inn       = { atlas = "Innkeeper",                          name = "여관" },
+    portal_a  = { atlas = "TaxiNode_Continent_Alliance",        name = "차원문", scale = 1.4 },
+    portal_at = { atlas = "TaxiNode_Continent_Alliance_Timed",  name = "차원문", scale = 1.4 },
+    portal_h  = { atlas = "TaxiNode_Continent_Horde",           name = "차원문", scale = 1.4 },
+    portal_ht = { atlas = "TaxiNode_Continent_Horde_Timed",     name = "차원문", scale = 1.4 },
+    portal_n  = { atlas = "TaxiNode_Continent_Neutral",         name = "차원문", scale = 1.4 },
+    portal_nt = { atlas = "TaxiNode_Continent_Neutral_Timed",   name = "차원문", scale = 1.4 },
+    tier      = { atlas = "CreationCatalyst-32x32",             name = "티어변환" },
+    upgrade   = { atlas = "UpgradeItem-32x32",                  name = "아이템 강화" },
 }
 
 local PinDefs = {
@@ -28,7 +33,16 @@ local PinDefs = {
         { x=0.6208, y=0.7622, icon=PinIcon.bank },
         { x=0.7928, y=0.6380, icon=PinIcon.dummy },
         { x=0.6116, y=0.7453, icon=PinIcon.inn },
-        { x=0.7474, y=0.1749, icon=PinIcon.portal_t, name="대격변 차원문" },
+        { x=0.7474, y=0.1749, icon=PinIcon.portal_a, name="대격변 차원문", desc="바쉬르, 심원의 영지, 울둠, 톨 바라드, 하이잘, 황혼의고원" },
+    },
+    [876] = { -- 쿨 티라스
+        { x=0.6141, y=0.4986, icon=PinIcon.portal_a, name="보랄러스 차원문", desc="스톰윈드, 아이언포지, 엑소다르" },
+    },
+    [895] = { -- 티라가드 해협
+        { x=0.7436, y=0.2412, icon=PinIcon.portal_a, name="보랄러스 차원문", desc="스톰윈드, 아이언포지, 엑소다르" },
+    },
+    [1161] = { -- 보랄러스
+        { x=0.7032, y=0.1796, icon=PinIcon.portal_a, name="보랄러스 차원문", desc="스톰윈드, 아이언포지, 엑소다르" },
     },
     [2393] = { -- 실버문 (한밤)
         { x=0.5031, y=0.7489, icon=PinIcon.auction },
@@ -98,12 +112,17 @@ scale_frame:Hide()
 -- 기능 2: 핀 마우스 호버 툴팁
 -- ==============================
 local function pin_on_enter(self)
+    WorldMapFrame:TriggerEvent("SetAreaLabel", MAP_AREA_LABEL_TYPE.POI, self.pinName)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip_SetTitle(GameTooltip, self.pinName)
+    if self.pinDesc then
+        GameTooltip_AddNormalLine(GameTooltip, self.pinDesc, true)
+    end
     GameTooltip:Show()
 end
 
 local function pin_on_leave()
+    WorldMapFrame:TriggerEvent("ClearAreaLabel", MAP_AREA_LABEL_TYPE.POI)
     GameTooltip:Hide()
 end
 
@@ -160,6 +179,7 @@ local function create_pins()
                 pin:SetSize(PinConfig.size, PinConfig.size)
                 pin:SetFrameLevel(2200)
                 pin.pinName  = def.name or def.icon.name
+                pin.pinDesc  = def.desc
                 pin.pinScale = def.icon.scale or 1
                 pin.pinMapID = mapID
                 pin.pinX     = def.x
