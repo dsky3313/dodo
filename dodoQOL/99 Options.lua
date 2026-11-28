@@ -109,13 +109,15 @@ dodo.RegisterOption("편의기능", function(category)
             if dodo.InsDifficultyUI then dodo.InsDifficultyUI() end
         end))
     T(dodo.UI:SettingsCheckbox(category, "enableKeystoneTimer", "쐐기 타이머 개선",
-        "+2/+3 쐐기돌 타이머를 표시하고, 퍼센트를 소수점까지 표시합니다.",
+        "+2/+3 쐐기돌 타이머와 죽음으로 잃은 시간을 표시하고, 퍼센트를 소수점까지 표시합니다.\n\n전투 중에는 끌어온 몹의 병력 합과 예상 합계를 퍼센트 뒤에 표시합니다.",
         true, function(val)
             if dodoDB then
                 dodoDB.enableKeystoneTimer = val
                 dodoDB.useKeystoneTimerBarStyle = val
                 dodoDB.useKeystoneTimerPercent = val
                 dodoDB.useKeystoneTimerTick = val
+                dodoDB.useKeystoneTimerDeath = val
+                dodoDB.useKeystoneTimerPull = val
             end
             if dodo.KeystoneTimerUpdateVisual then dodo.KeystoneTimerUpdateVisual() end
         end))

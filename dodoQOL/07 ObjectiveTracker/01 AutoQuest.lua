@@ -18,6 +18,7 @@ local GetNumQuestChoices         = GetNumQuestChoices
 local GetQuestReward             = GetQuestReward
 local IsQuestCompletable         = IsQuestCompletable
 local IsShiftKeyDown             = IsShiftKeyDown
+local issecretvalue              = issecretvalue
 local UnitGUID                   = UnitGUID
 
 -- ==============================
@@ -84,10 +85,17 @@ auto_frame:SetScript("OnEvent", function(self, event)
             local available = C_GossipInfo.GetAvailableQuests()
             if available and #available > 0 then
                 local npc_guid = UnitGUID("npc")
-                -- 퀘스트 여러 개면 이 NPC는 수동 선택
-                if #available > 1 then prevent_npc_guid = npc_guid end
-                if prevent_npc_guid ~= npc_guid and available[1].questID then
-                    C_GossipInfo.SelectAvailableQuest(available[1].questID)
+                if issecretvalue(npc_guid) then
+                    -- GUID secret → NPC 기억/비교 불가. 퀘스트 1개일 때만 자동 수락
+                    if #available == 1 and available[1].questID then
+                        C_GossipInfo.SelectAvailableQuest(available[1].questID)
+                    end
+                else
+                    -- 퀘스트 여러 개면 이 NPC는 수동 선택
+                    if #available > 1 then prevent_npc_guid = npc_guid end
+                    if prevent_npc_guid ~= npc_guid and available[1].questID then
+                        C_GossipInfo.SelectAvailableQuest(available[1].questID)
+                    end
                 end
             end
         end
