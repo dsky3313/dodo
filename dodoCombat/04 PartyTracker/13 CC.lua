@@ -446,6 +446,7 @@ local function layout(g, cfg)
 			-- dodo: 이름 글꼴/크기는 GameFontHighlight 기준 (외곽선 유지)
 			local path, height = GameFontHighlight:GetFont()
 			c.who:SetFont(path, height, 'OUTLINE')
+			c.who:SetWidth(0) -- dodo: 너비 제한 해제 (kit.Lay 의 아이콘 폭 고정 → 글자 잘림 방지)
 			-- dodo: 이름 표시 방식 (파티원명 ↔ 스킬명)
 			if cfg['nameMode' .. g] == 'SPELL' and c.who:IsShown() then
 				local id = c.t and c.t.def.id
