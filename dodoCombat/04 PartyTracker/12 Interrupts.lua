@@ -402,7 +402,7 @@ local function style_row(row, cfg)
 	end
 	row.span:ClearAllPoints()
 	row.span:SetPoint('TOPLEFT', row, 'TOPLEFT', -(h + 3 + stack.ROOM), stack.HIGH / 2)
-	row.span:SetPoint('BOTTOMRIGHT', row, 'BOTTOMRIGHT', stack.OUT, -stack.HIGH / 2)
+	row.span:SetPoint('BOTTOMRIGHT', row, 'BOTTOMRIGHT', stack.OUT + h + 2, -stack.HIGH / 2) -- dodo: 바 오른쪽 징표까지 클립 영역 포함
 	row.mark:ClearAllPoints()
 	row.mark:SetPoint('LEFT', row.bar, 'RIGHT', 2, 0) -- dodo: 바 오른쪽 바깥에 표시
 	row.mark:SetSize(h, h)
@@ -618,7 +618,7 @@ end
 
 function stack.Style(row, L, cfg)
 	local h, w = cfg.height or 20, cfg.width or 180
-	local gw = stack.REACH * (w + h + 3 + stack.ROOM + stack.OUT)
+	local gw = stack.REACH * (w + h + 3 + stack.ROOM + stack.OUT + h + 2)
 	if L.gw ~= gw then
 		L.gw = gw
 		pcall(L.tally.SetWidth, L.tally, gw)
