@@ -40,7 +40,7 @@ local function create_ui()
     fps_frame:Hide()
 
     if MinimapCluster then
-        fps_frame:SetPoint("TOPLEFT", MinimapCluster.BorderTop, "BOTTOMLEFT", 0, -2)
+        fps_frame:SetPoint("TOPLEFT", MinimapCluster.ZoneTextButton, "BOTTOMLEFT", 0, -3)
     end
 
     local border = CreateFrame("Frame", nil, fps_frame, "NineSliceCodeTemplate")

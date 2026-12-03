@@ -51,7 +51,7 @@ local function create_ui()
     coord_frame:Hide()
 
     if MinimapCluster then
-        coord_frame:SetPoint("TOPRIGHT", MinimapCluster.BorderTop, "BOTTOMRIGHT", 0, -2)
+        coord_frame:SetPoint("TOPRIGHT", MinimapCluster.ZoneTextButton, "BOTTOMRIGHT", 0, -3)
     end
 
     local coord_border = CreateFrame("Frame", nil, coord_frame, "NineSliceCodeTemplate")
