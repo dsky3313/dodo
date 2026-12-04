@@ -517,14 +517,22 @@ end
 -- ==============================
 -- 기능: 도핑 체크
 -- ==============================
+local ready_active = false -- 전투준비 진행 중 (전투 중 놓친 프레임 복구용)
+
+-- 보호 프레임(액션 버튼)이라 전투 중 EnableMouse 불가 → 전투 후 재동기화
+local function sync_mouse()
+    if InCombatLockdown() then return end
+    for _, icon in pairs(icons) do
+        icon:EnableMouse(main_frame.is_visible == true)
+    end
+end
+
 local function show_frame()
     if not InCombatLockdown() then
         main_frame:Show()
     end
     main_frame.is_visible = true
-    for _, icon in pairs(icons) do
-        icon:EnableMouse(true)
-    end
+    sync_mouse()
     update_consumables()
 end
 
@@ -536,9 +544,7 @@ local function hide_frame()
         PlaySoundFile("Interface\\AddOns\\dodo\\Media\\Sound\\Repair.ogg", "Master")
     end
     main_frame.is_visible = false
-    for _, icon in pairs(icons) do
-        icon:EnableMouse(false)
-    end
+    sync_mouse()
 end
 
 -- unknown: 확인 불가(제한 상태 등)면 흑백 + ? 마크
@@ -893,23 +899,30 @@ main_frame:SetScript("OnEvent", function(self, event, ...)
         self:RegisterEvent("UNIT_AURA")
         self:RegisterEvent("UNIT_INVENTORY_CHANGED")
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
-        
+
+        ready_active = true
+        -- 전투 중이면 못 띄우므로 전투 종료 시 복구
+        if InCombatLockdown() then self:RegisterEvent("PLAYER_REGEN_ENABLED") end
         show_frame()
-        
+
         debounce("ReadyCheckHide", function()
+            ready_active = false
             hide_frame()
             self:UnregisterEvent("READY_CHECK_FINISHED")
             self:UnregisterEvent("UNIT_AURA")
             self:UnregisterEvent("UNIT_INVENTORY_CHANGED")
             self:UnregisterEvent("PLAYER_REGEN_DISABLED")
+            if not InCombatLockdown() then self:UnregisterEvent("PLAYER_REGEN_ENABLED") end
         end, 35)
     elseif event == "READY_CHECK_FINISHED" then
         debounce("ReadyCheckHide", function()
+            ready_active = false
             hide_frame()
             self:UnregisterEvent("READY_CHECK_FINISHED")
             self:UnregisterEvent("UNIT_AURA")
             self:UnregisterEvent("UNIT_INVENTORY_CHANGED")
             self:UnregisterEvent("PLAYER_REGEN_DISABLED")
+            if not InCombatLockdown() then self:UnregisterEvent("PLAYER_REGEN_ENABLED") end
         end, 2)
     elseif event == "UNIT_AURA" or event == "UNIT_INVENTORY_CHANGED" then
         update_consumables()
@@ -918,11 +931,22 @@ main_frame:SetScript("OnEvent", function(self, event, ...)
         if debounces["ReadyCheckHide"] then
             debounces["ReadyCheckHide"]:Cancel()
         end
+        ready_active = false
         hide_frame()
         self:UnregisterEvent("READY_CHECK_FINISHED")
         self:UnregisterEvent("UNIT_AURA")
         self:UnregisterEvent("UNIT_INVENTORY_CHANGED")
         self:UnregisterEvent("PLAYER_REGEN_DISABLED")
+        -- 전투 중 건너뛴 Hide/EnableMouse 정리용
+        self:RegisterEvent("PLAYER_REGEN_ENABLED")
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        if ready_active then
+            show_frame()
+        else
+            if not main_frame.is_visible then main_frame:Hide() end
+            sync_mouse()
+        end
     end
 end)
 
