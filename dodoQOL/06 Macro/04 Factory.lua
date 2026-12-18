@@ -202,6 +202,13 @@ local GENERAL_DEFS = {
         macroIcon    = 237538,
         macroText    = [[/run local _,t=GetInstanceInfo()local s=5 if SecureCmdOptionParse("[btn:2]")then s=0 elseif t=="raid"then s=10 end C_PartyInfo.DoCountdown(s)]],
     },
+    {
+        label        = "확인",
+        icon         = 4200126,
+        macroName    = "확인",
+        macroIcon    = 4200126,
+        macroText    = "/run dodoConfirm()",
+    },
 }
 
 -- ==============================
@@ -276,6 +283,77 @@ focus_events:RegisterEvent("PLAYER_ENTERING_WORLD")
 focus_events:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
 focus_events:RegisterEvent("PLAYER_REGEN_ENABLED")
 focus_events:SetScript("OnEvent", on_focus_event)
+
+-- ==============================
+-- 확인 매크로: /run dodoConfirm()
+-- 연타 1회 = 1단계 (퀘스트 선택 → 수락/계속 → 보상)
+-- 받기 먼저, 진행 중(미완료) 퀘스트는 건너뜀
+-- db.popup / db.accept / db.complete / db.bestReward (기본 전부 true)
+-- ==============================
+local CONFIRM_MACRO = "확인"
+local CONFIRM_OPTIONS = {
+    { key = "popup",      label = "팝업 확인 버튼" },
+    { key = "accept",     label = "퀘스트 받기" },
+    { key = "complete",   label = "퀘스트 완료" },
+    { key = "bestReward", label = "퀘스트 최고보상 선택" },
+}
+
+local function best_choice(db)
+    local n = GetNumQuestChoices()
+    if n < 2 or db.bestReward == false then return 1 end
+    local best, best_price = 1, 0
+    for i = 1, n do
+        local link  = GetQuestItemLink("choice", i)
+        local price = link and select(11, C_Item.GetItemInfo(link)) or 0
+        if price > best_price then best, best_price = i, price end
+    end
+    return best
+end
+
+function dodoConfirm()
+    local db = get_db(CONFIRM_MACRO)
+    local accept, complete = db.accept ~= false, db.complete ~= false
+
+    if db.popup ~= false and StaticPopup1:IsShown() then StaticPopup1:GetButton1():Click() end
+
+    if QuestFrameRewardPanel:IsShown() then
+        if complete then GetQuestReward(best_choice(db)) end
+    elseif QuestFrameProgressPanel:IsShown() then
+        if complete then CompleteQuest() end
+    elseif QuestFrameDetailPanel:IsShown() then
+        if accept then AcceptQuest() end
+    elseif QuestFrameGreetingPanel:IsShown() then
+        if accept and GetNumAvailableQuests() > 0 then return SelectAvailableQuest(1) end
+        if not complete then return end
+        for i = 1, GetNumActiveQuests() do
+            local _, done = GetActiveTitle(i)
+            if done then return SelectActiveQuest(i) end
+        end
+    else
+        local a = accept and C_GossipInfo.GetAvailableQuests()[1]
+        if a then return C_GossipInfo.SelectAvailableQuest(a.questID) end
+        if not complete then return end
+        for _, q in ipairs(C_GossipInfo.GetActiveQuests()) do
+            if q.isComplete then return C_GossipInfo.SelectActiveQuest(q.questID) end
+        end
+    end
+end
+
+local function is_confirm_on(key) return get_db(CONFIRM_MACRO)[key] ~= false end
+local function toggle_confirm(key)
+    local db = get_db(CONFIRM_MACRO)
+    db[key] = not (db[key] ~= false)
+end
+
+for _, def in ipairs(GENERAL_DEFS) do
+    if def.macroName == CONFIRM_MACRO then
+        def.menuSetup = function(_, root)
+            for _, opt in ipairs(CONFIRM_OPTIONS) do
+                root:CreateCheckbox(opt.label, is_confirm_on, toggle_confirm, opt.key)
+            end
+        end
+    end
+end
 
 -- ==============================
 -- 패널 UI
