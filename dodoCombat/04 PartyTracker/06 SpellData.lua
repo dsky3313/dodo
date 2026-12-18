@@ -239,7 +239,7 @@ local CLASS_SPELLS = {
 			{ 61336,   DEF,  true,  specCooldown = 137, charges = 2 }, -- 생존 본능
 			{ 22842,   DEF,  true,  cooldown = 20,  charge = true, chargeIf = 377811, known = true, free = { buff = { 102558, 50334 }, cast = { [102558] = 30, [50334] = 15 } }, proc = { talent = 377847, cast = { 396425, 382912 } }, specCooldown = 20, charges = 2 }, -- 광포한 재생력
 			{ 204066,  DEF,  true,  cooldown = 60,  known = true, specCooldown = 40 }, -- 달 광선
-			{ 102558,  DEF,  true,  cooldown = 180, selfOnly = true, known = true }, -- 화신: 우르속의 수호자
+			{ 102558,  DEF,  true,  cooldown = 180, known = true }, -- 화신: 우르속의 수호자
 		},
 		[105] = { -- 회복
 			{ 22812,   DEF,  true }, -- 나무 껍질

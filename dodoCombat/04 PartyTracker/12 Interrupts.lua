@@ -54,8 +54,8 @@ local DEFAULTS = {
 	bgAlpha = 0.6,
 	darkBars = false,
 	darkAlpha = 1,
-	x = -420,
-	y = 0,
+	x = -418,
+	y = 44,
 	px = 10, -- dodo: 파티 프레임 TOPRIGHT 기준 오프셋
 	py = -16,
 	tooltip = true, -- dodo: 행 툴팁
@@ -551,7 +551,18 @@ local function stack_before(a, b)
 	return (a.order or 0) < (b.order or 0)
 end
 
+-- dodo: 고정 순서 = 주문 목록 순서(cfg.order), 목록에 없으면 뒤로, 동률이면 파티 슬롯 순서
+local function order_rank(spell)
+	local list = get_cfg().order
+	for i = 1, #list do
+		if list[i] == spell then return i end
+	end
+	return 999
+end
+
 local function stack_fixed(a, b)
+	local ra, rb = order_rank(a.spell), order_rank(b.spell)
+	if ra ~= rb then return ra < rb end
 	return (a.order or 0) < (b.order or 0)
 end
 
@@ -1184,7 +1195,14 @@ ns.IKIsPreview = function() return previewActive end
 -- dodo: 주문 목록 (/dd 전투 > 파티 주문 추적 > 주문 목록)
 local KICK_IDS = {}
 for id in pairs(KICKS) do KICK_IDS[#KICK_IDS + 1] = id end
+-- dodo: 기본 순서 = 앞 4개 고정, 나머지는 쿨 짧은 순
+local DEFAULT_FIRST = { 106839, 57994, 1766, 6552 }
+local DEFAULT_RANK = {}
+for i, id in ipairs(DEFAULT_FIRST) do DEFAULT_RANK[id] = i end
 table.sort(KICK_IDS, function(a, b)
+	local ra, rb = DEFAULT_RANK[a] or 99, DEFAULT_RANK[b] or 99
+	if ra ~= rb then return ra < rb end
+	if KICKS[a].cd ~= KICKS[b].cd then return KICKS[a].cd < KICKS[b].cd end
 	if KICKS[a].class ~= KICKS[b].class then return KICKS[a].class < KICKS[b].class end
 	return a < b
 end)
@@ -1219,6 +1237,7 @@ ns.IKMove = function(id, dir)
 	local ids = {}
 	for i, e in ipairs(list) do ids[i] = e.id end
 	get_cfg().order = ids
+	show_rows() -- dodo: 순서 고정 시 바 즉시 반영
 	return true
 end
 

@@ -105,8 +105,9 @@ local DEFAULTS = {
 		207167, 115750, 8122, 99, 5246, 207684, 202138, 108199, 102793, 132469, 2094 },
 	-- spells1 ={ 119381, 179057, 30283, 192058, 46968, 109248, 853, 19577 },
 	-- spells2 = { 207167, 115750, 8122, 99, 5246, 207684, 202138, 108199, 102793, 132469, 2094 },
-	x1 = -160, y1 = -150,
-	x2 = -160, y2 = -200,
+	x1 = -477, y1 = -76,
+	px1 = 26, py1 = -142, -- dodo: 파티 프레임 TOPRIGHT 기준 오프셋 (첫 아이콘 중심)
+	x2 = -460, y2 = -182,
 	grow1 = 'RIGHT', grow2 = 'RIGHT',
 	size1 = 36, size2 = 36,
 	spacing1 = 2, spacing2 = 2,
@@ -431,6 +432,19 @@ local function wrap(c, frame, i, n, per, o)
 	kit.Seat(c)
 end
 
+-- dodo: 파티 프레임 있으면 TOPRIGHT 기준 오프셋(px/py, 첫 아이콘 중심), 없으면 화면 중심 기준(x/y)
+local function place_frame(g, cfg, ox, oy)
+	local frame = bars[g].frame
+	frame:ClearAllPoints()
+	local party = ns.PartyAnchor()
+	local px, py = cfg['px' .. g], cfg['py' .. g]
+	if party and px and py then
+		frame:SetPoint('CENTER', party, 'TOPRIGHT', px + ox, py + oy)
+		return
+	end
+	frame:SetPoint('CENTER', UIParent, 'CENTER', (cfg['x' .. g] or 0) + ox, (cfg['y' .. g] or 0) + oy)
+end
+
 local function layout(g, cfg)
 	local bar = bars[g]
 	local size = cfg['size' .. g] or 36
@@ -477,9 +491,7 @@ local function layout(g, cfg)
 		end
 	end
 	bar.ox, bar.oy = ox, oy
-	local pos = get_cfg()
-	bar.frame:ClearAllPoints()
-	bar.frame:SetPoint('CENTER', UIParent, 'CENTER', (pos['x' .. g] or 0) + ox, (pos['y' .. g] or 0) + oy)
+	place_frame(g, get_cfg(), ox, oy)
 	bar.frame:SetShown(n > 0)
 	bar.frame:EnableMouse(ns.CanGrab(cfg, preview))
 end
@@ -1159,9 +1171,7 @@ end
 local function apply_position(g)
 	local bar = bars[g]
 	if not bar then return end
-	local cfg = get_cfg()
-	bar.frame:ClearAllPoints()
-	bar.frame:SetPoint('CENTER', UIParent, 'CENTER', (cfg['x' .. g] or 0) + (bar.ox or 0), (cfg['y' .. g] or 0) + (bar.oy or 0))
+	place_frame(g, get_cfg(), bar.ox or 0, bar.oy or 0)
 end
 
 -- dodo: 편집모드 미리보기 중 selection 확장으로 생긴 프레임 중심 오프셋 (14 EditMode 가 좌표 저장 시 뺌)

@@ -48,10 +48,10 @@ local DEFAULTS = {
 	namePos = 'IN',
 	nameSize = 10,
 	nameLen = 4,
-	x = -160,
-	y = -300,
+	x = -484,
+	y = -74,
 	px = 10, -- dodo: 파티 프레임 TOPRIGHT 기준 오프셋 (차단기 시작점 y -100)
-	py = -130,
+	py = -230,
 	order = {},
 	off = {},
 	style = 'bar', -- dodo: 'icon' | 'bar' (바 형식 고정)
@@ -93,7 +93,7 @@ local function apply_position()
 	-- dodo: 바 그룹 좌측상단 → 파티 프레임 우측상단
 	local party = ns.PartyAnchor()
 	if party then
-		frame:SetPoint('TOPLEFT', party, 'TOPRIGHT', cfg.px or 10, cfg.py or -140)
+		frame:SetPoint('TOPLEFT', party, 'TOPRIGHT', cfg.px or 10, cfg.py or -230)
 		return
 	end
 	frame:SetPoint('CENTER', UIParent, 'CENTER', cfg.x or 0, cfg.y or 0)
