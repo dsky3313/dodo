@@ -19,6 +19,7 @@ local GetGuildInfo = GetGuildInfo
 local GetGuildRosterInfo = GetGuildRosterInfo
 local GetGuildRosterMOTD = GetGuildRosterMOTD
 local GetNumGuildMembers = GetNumGuildMembers
+local InCombatLockdown = InCombatLockdown
 local GuildRoster = C_GuildInfo and C_GuildInfo.GuildRoster or function() end
 local IsInGuild = IsInGuild
 local ToggleGuildFrame = ToggleGuildFrame
@@ -35,6 +36,8 @@ local _G = _G
 -- 기능 구현
 -- ==============================
 local guild_button = nil
+local pending_click = false
+local _col = "|c" .. ((dodo.Colors and dodo.Colors.CharacterFrame and dodo.Colors.CharacterFrame.Enchant and dodo.Colors.CharacterFrame.Enchant.hex) or "ff00ff96")
 local function escape_member_note(note)
     return note == nil and "" or "(" .. note .. ")"
 end
@@ -47,7 +50,7 @@ local function hide_tooltip()
 end
 
 local function show_tooltip()
-    if not guild_button then return end
+    if not guild_button or InCombatLockdown() then return end
     local guild_name = GetGuildInfo('player')
     if not guild_name then return end
     local total, online = GetNumGuildMembers()
@@ -126,13 +129,29 @@ local function on_guild_button_up(self, button)
         self.texture:SetVertexColor(0, 1, 0)
     end
     if button == "LeftButton" and IsInGuild() then
-        ToggleGuildFrame()
+        if InCombatLockdown() then
+            -- 전투 중 클릭은 전투 종료 후 처리
+            if not pending_click then
+                print("[" .. _col .. "dodo|r] 전투 종료 후, 길드창을 엽니다.")
+            end
+            pending_click = true
+            self:RegisterEvent("PLAYER_REGEN_ENABLED")
+        else
+            ToggleGuildFrame()
+        end
     end
 end
 
 local function on_guild_button_event(self, event, ...)
     if event == "GUILD_ROSTER_UPDATE" then
+        if not InCombatLockdown() then set_guild_button_text() end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        self:UnregisterEvent("PLAYER_REGEN_ENABLED")
         set_guild_button_text()
+        if pending_click then
+            pending_click = false
+            if IsInGuild() then ToggleGuildFrame() end
+        end
     end
 end
 
@@ -248,6 +267,8 @@ local function update_state()
             guild_button.isDisabledByDodo = true
             guild_button:Hide()
             guild_button:UnregisterEvent("GUILD_ROSTER_UPDATE")
+            guild_button:UnregisterEvent("PLAYER_REGEN_ENABLED")
+            pending_click = false
 
             -- Chattynator 레이아웃 강제 동적 업데이트 (숨긴 영역을 제거하고 정렬 복원)
             local parent = guild_button:GetParent()
