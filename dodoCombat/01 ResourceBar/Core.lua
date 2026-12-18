@@ -25,7 +25,7 @@ RB.cachedSpecColor = { r = 1.00, g = 0.59, b = 0.20 }
 RB.fallbackSpecColor = { r = 1.00, g = 0.59, b = 0.20 }
 
 RB.barConfigs = {
-    { name = "ResourceBar1", width = 266, height = 10, y = -227, template = "ResourceBar1Template" },
+    { name = "ResourceBar1", width = 266, height = 10, y = -231, template = "ResourceBar1Template" },
     { name = "ResourceBar2", width = 266, height = 7, y = -4, template = "ResourceBar2Template" }
 }
 
