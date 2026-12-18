@@ -1,4 +1,4 @@
-﻿-- ==============================
+-- ==============================
 -- Inspired
 -- ==============================
 -- EXBOSS (https://www.curseforge.com/wow/addons/exboss)
@@ -35,6 +35,7 @@ local SOUND_DEFAULT_TEXT = {
     Frontal      = "전방",
     Intermission = "사이페",
     Interrupt    = "차단",
+    Knockback    = "넉백",
     Phase        = "페이즈 전환",
     Pool         = "바닥 유도" ,
     Share        = "같이 맞기",
@@ -343,7 +344,7 @@ local function flush_pending_adds()
             end
         end
 
-        if grp then
+        if grp and grp_key then
             local cnt  = seq_counter[grp_key] or 0
             local pick = grp[(cnt % #grp) + 1]
             best_i = pick.idx

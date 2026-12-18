@@ -30,9 +30,9 @@ local dodo = _G.dodo
 ---| "Other"  # 그 외 일반 스킬 (회색, 문구는 흰색)
 
 ---@class EncounterBossEvent
----@field eventID number
+---@field eventID? number
 ---@field role dodo.EncounterRole 스킬 분류
----@field sound dodo.SoundKey 알림 소리 (키 = 05 Sound.lua 의 SOUND_MAP, 기본 문구 = 06 Text.lua SOUND_DEFAULT_TEXT)
+---@field sound? dodo.SoundKey 알림 소리 (키 = 05 Sound.lua 의 SOUND_MAP, 기본 문구 = 06 Text.lua SOUND_DEFAULT_TEXT)
 ---@field text? string 알림 문구 (없으면 sound 의 기본 문구)
 
 ---@class EncounterBossRule
@@ -41,8 +41,8 @@ local dodo = _G.dodo
 ---@field seq? number 동일 dur 배치 도착 순서
 
 ---@class EncounterBoss 우두머리
----@field instanceID number 던전 인스턴스 ID (로드 시 키에서 채움)
----@field encounterID number 인카운터 ID (로드 시 키에서 채움)
+---@field instanceID? number 던전 인스턴스 ID (로드 시 키에서 채움)
+---@field encounterID? number 인카운터 ID (로드 시 키에서 채움)
 ---@field events EncounterBossEvent[]
 ---@field rules? EncounterBossRule[]
 

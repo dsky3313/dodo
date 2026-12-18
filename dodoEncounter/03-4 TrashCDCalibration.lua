@@ -650,6 +650,8 @@ local last_sound_at = {}  -- spellID → 마지막 소리 재생 시각
 function Output.PlayRuntimeCastStartVoice(runtime, kind)
     if TrashCD.Get("useEncounterTrashCDSound") ~= true then return false end
     if type(runtime) ~= "table" then return false end
+    -- 시전에서 이어진 채널은 시전 시작 때 이미 재생했으므로 건너뜀 (순수 채널은 transitionCastStartAt 이 없어 그대로 재생)
+    if kind == "channel" and runtime.transitionCastStartAt then return false end
     local npc_id = tonumber(runtime.identityLockedNPCID)
     local spell_id = tonumber(runtime.activeSpellID)
     local from_schedule = spell_id ~= nil

@@ -12,3 +12,5 @@ bundle exec jekyll serve --livereload
 -- ==============================
 
 동글 탱징 / 별 전법
+
+/run dodo.Encounter.TrashCD.debug = true

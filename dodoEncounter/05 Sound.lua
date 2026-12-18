@@ -1,4 +1,4 @@
-﻿-- ==============================
+-- ==============================
 -- Inspired
 -- ==============================
 -- EXBOSS (https://www.curseforge.com/wow/addons/exboss)
@@ -6,7 +6,7 @@
 -- ==============================
 -- 설정 및 테이블
 -- ==============================
----@diagnostic disable: lowercase-global, param-type-mismatch, redundant-parameter, undefined-field, undefined-global
+---@diagnostic disable: lowercase-global, param-type-mismatch, redundant-parameter, undefined-doc-name, undefined-field, undefined-global
 local dodo = _G.dodo
 dodoDB = dodoDB or {}
 
@@ -40,7 +40,8 @@ local SOUND_ROOT ="Interface\\AddOns\\dodo\\Media\\Sound\\Encounter\\"
 ---| "Frontal"       # 전방
 ---| "Intermission"  # 사이페
 ---| "Interrupt"     # 차단
----| "Phase"         # 페이즈 전환
+---| "Knockback"     # 넉백
+---| "Phase"        # 페이즈 전환
 ---| "Pool"          # 바닥 유도
 ---| "Share"         # 같이 맞기
 ---| "Soak"          # 바닥 밟기
@@ -73,7 +74,8 @@ local SOUND_MAP = {
     Frontal      = { file = SOUND_ROOT .. "Frontal.mp3",      channel = "Master" },
     Intermission = { file = SOUND_ROOT .. "Intermission.mp3", channel = "Master" },
     Interrupt    = { file = SOUND_ROOT .. "Interrupt.mp3",    channel = "Master" },
-    Phase        = { file = SOUND_ROOT .. "Phase.mp3",        channel = "Master" },
+    Knockback    = { file = SOUND_ROOT .. "Knockback.mp3",    channel = "Master" },
+    Phase        = { file = SOUND_ROOT .. "Phase.mp3",       channel = "Master" },
     Pool         = { file = SOUND_ROOT .. "Pool.mp3",         channel = "Master" },
     Share        = { file = SOUND_ROOT .. "Share.mp3",        channel = "Master" },
     Soak         = { file = SOUND_ROOT .. "Soak.mp3",         channel = "Master" },

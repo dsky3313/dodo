@@ -12,7 +12,7 @@ local dodo = _G.dodo
 dodoDB = dodoDB or {}
 
 ---@class EncounterTrashSpell 쫄 스킬 (TrashData[인스턴스ID][npcID].spells[spellID])
----@field spellID number 주문 ID (로드 시 키에서 채움)
+---@field spellID? number 주문 ID (로드 시 키에서 채움)
 ---@field role dodo.EncounterRole 스킬 분류 (쫄은 Tank/Heal/Phase/Other 만 사용: 원본 분류 기타·대상 지정 → Other, 특수 → Phase)
 ---@field castTime? number 시전 시간(초)
 ---@field castTimeExtra? number|number[]|string 추가 시전 시간 후보
@@ -35,11 +35,11 @@ dodoDB = dodoDB or {}
 ---@field enable? boolean false 면 이 스킬은 표시하지 않음 (없으면 표시)
 
 ---@class EncounterTrashMob 쫄 몹: 식별 특징 (L1 필터 입력) + 스킬 타이밍 (spells)
----@field instanceID number 던전 인스턴스 ID (로드 시 키에서 채움)
----@field npcID number NPC ID (로드 시 키에서 채움)
----@field level number 레벨
+---@field instanceID? number 던전 인스턴스 ID (로드 시 키에서 채움)
+---@field npcID? number NPC ID (로드 시 키에서 채움)
+---@field level? number 레벨
 ---@field power? number 자원 종류 (UnitPowerType)
----@field nonElite boolean true: 정예 아님
+---@field nonElite? boolean true: 정예 아님
 ---@field isLieutenant? boolean 부관 여부 (UnitIsLieutenant)
 ---@field hasCreatureFamily? boolean 생물 계열 보유 여부 (UnitCreatureFamily ~= nil)
 ---@field boss? string 우두머리 단계 ("1,2" 처럼 쉼표 구분. 20 초과 값은 UiMapID 로 취급)
@@ -865,7 +865,7 @@ dodo.Encounter.TrashData = {
             spells = {
                 [1308113] = { -- 화살 포화
                     role = "Other",
-                    sound = CC,
+                    sound = "CC",
                     text = "CC",
                     channelTime = 9,
                     first = 9.5,
@@ -1353,7 +1353,7 @@ dodo.Encounter.TrashData = {
             spells = {
                 [372743] = { -- 얼음의 보호막
                     role = "Other",
-                    sound = CC,
+                    sound = "CC",
                     text = "CC",
                     channelTime = 15,
                     first = 7.8,
@@ -1449,6 +1449,11 @@ dodo.Encounter.TrashData = {
             cannotInterrupt = false,
             bossCounts = { [2] = 4 },
             spells = {
+                [373614] = { -- 연소
+                    enable = false,
+                    role = "Other",
+                    castTime = 5,
+                },
                 [373692] = { -- 지옥불
                     role = "Heal",
                     sound = "AOE",
@@ -1456,6 +1461,13 @@ dodo.Encounter.TrashData = {
                     targetAPIExists = false,
                     first = 7.1,
                     cd = { 22 },
+                },
+                [384139] = { -- 불덩이 소환
+                    role = "Phase",
+                    sound = "Adds",
+                    castTime = 1.5,
+                    targetAPIExists = false,
+                    first = 5.2,
                 },
                 [1305955] = { -- 불타는 돌풍
                     role = "Tank",
@@ -1488,7 +1500,7 @@ dodo.Encounter.TrashData = {
             spells = {
                 [385536] = { -- 타오르는 포화
                     role = "Phase",
-                    sound = CC,
+                    sound = "CC",
                     text = "CC",
                     channelTime = 10,
                     muteCastStartVoiceDuringCooldown = true,
@@ -1726,6 +1738,15 @@ dodo.Encounter.TrashData = {
                     allowPriorityPreviewCastStartVoice = true,
                     first = 5.6,
                     cd = { 17.3 },
+                },
+                [1307502] = { -- 원시 뇌운 소환
+                    role = "Phase",
+                    sound = "Adds",
+                    castTime = 2,
+                    targetAPIExists = false,
+                    allowPriorityPreviewCastStartVoice = true,
+                    first = 15.3,
+                    cd = { 6.5, 13.8 },
                 },
             },
         },
@@ -2071,7 +2092,7 @@ dodo.Encounter.TrashData = {
             spells = {
                 [1252406] = { -- 공포의 고함
                     role = "Heal",
-                    sound = "AOE",
+                    sound = "Knockback",
                     text = "광역기 (넉백)",
                     castTime = 4.5,
                     targetAPIExists = false,
@@ -2279,7 +2300,7 @@ dodo.Encounter.TrashData = {
                 },
                 [1255205] = { -- 뿌리 들기
                     role = "Heal",
-                    sound = "AOE",
+                    sound = "Knockback",
                     text = "광역기 (넉백)",
                     castTime = 3,
                     targetAPIExists = false,

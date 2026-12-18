@@ -850,7 +850,7 @@ end
 -- ==============================
 -- 각 모듈이 dodo.UI:RegisterUnitMenu(fn) 으로 등록 → 메뉴가 열릴 때 구분선 + "dodo" 제목 아래 등록 순서(TOC 로드 순서)대로 fn(root, contextData) 호출
 local unit_menu_entries = {}
-local UNIT_MENU_TAGS = { "MENU_UNIT_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER", "MENU_UNIT_ENEMY_PLAYER" }
+local UNIT_MENU_TAGS = { "MENU_UNIT_SELF", "MENU_UNIT_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER", "MENU_UNIT_ENEMY_PLAYER" }
 
 local function unit_menu_handler(_, root, contextData)
     local unit = contextData and contextData.unit

@@ -315,6 +315,7 @@ end
 -- 우클릭 메뉴 훅
 -- ==============================
 local function unit_menu_handler(root, contextData)
+    if contextData.which == "SELF" then return end -- 본인은 메모 제외
     local name, server = UnitName(contextData.unit)
     if not name or issecretvalue(name) then return end
     local realm    = (server and server ~= "") and server or GetRealmName()

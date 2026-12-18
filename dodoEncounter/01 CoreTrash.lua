@@ -19,10 +19,31 @@ local TrashCD = dodo.Encounter.TrashCD
 -- ==============================
 do
 local print = print
+local rawset = rawset
+local setmetatable = setmetatable
 local tostring = tostring
 
 TrashCD.Context = dodo.Encounter.Context -- 공통 컨텍스트는 01 CoreBoss 가 갱신
-TrashCD.debug = false
+-- debug 는 대리 필드: /run dodo.Encounter.TrashCD.debug = true/false 하면 채팅창에 상태 안내 (읽기는 그대로 TrashCD.debug)
+local _col = "|c" .. ((dodo.Colors and dodo.Colors.CharacterFrame and dodo.Colors.CharacterFrame.Enchant and dodo.Colors.CharacterFrame.Enchant.hex) or "ff00ff96")
+local debug_on = false
+setmetatable(TrashCD, {
+    __index = function(_, key)
+        if key == "debug" then return debug_on end
+    end,
+    __newindex = function(t, key, value)
+        if key ~= "debug" then
+            rawset(t, key, value)
+            return
+        end
+        debug_on = value == true
+        if debug_on then
+            print("[" .. _col .. "dodo|r] 쫄CD 디버그 |cff00ff00켜짐|r — 기록은 /reload 후 SavedVariables dodoEncounter.lua 의 trashDebug 에 저장됩니다.")
+        else
+            print("[" .. _col .. "dodo|r] 쫄CD 디버그 |cffff0000꺼짐|r")
+        end
+    end,
+})
 
 -- 설정 기본값 (설정창은 추후 구현: dodoDB 값이 있으면 그것을, 없으면 이 값을 사용)
 TrashCD.DEFAULTS = {

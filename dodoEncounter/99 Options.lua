@@ -1,4 +1,4 @@
-﻿-- ==============================
+-- ==============================
 -- 설정 및 테이블
 -- ==============================
 ---@diagnostic disable: lowercase-global, undefined-field, undefined-global
@@ -26,6 +26,7 @@ dodo.EC_DEFAULTS = {
     soundEncounterFrontal              = "Frontal",
     soundEncounterIntermission         = "Intermission",
     soundEncounterInterrupt            = "Interrupt",
+    soundEncounterKnockback            = "Knockback",
     soundEncounterPhase                = "Phase",
     soundEncounterPool                 = "Pool",
     soundEncounterShare                = "Share",
@@ -138,6 +139,7 @@ dodo.RegisterOption("우두머리 경보", function(category)
         { value = "Frontal",   text = "정면"    },
         { value = "Intermission", text = "사이페" },
         { value = "Interrupt", text = "차단"    },
+        { value = "Knockback", text = "넉백"    },
         { value = "Phase",     text = "페이즈"  },
         { value = "Pool",      text = "장판"    },
         { value = "Share",     text = "같이 맞기" },
@@ -155,6 +157,7 @@ dodo.RegisterOption("우두머리 경보", function(category)
         { key = "soundEncounterFrontal",   label = "정면"    },
         { key = "soundEncounterIntermission", label = "사이페" },
         { key = "soundEncounterInterrupt", label = "차단"    },
+        { key = "soundEncounterKnockback", label = "넉백"    },
         { key = "soundEncounterPhase",     label = "페이즈"  },
         { key = "soundEncounterPool",      label = "장판"    },
         { key = "soundEncounterShare",     label = "같이 맞기" },
