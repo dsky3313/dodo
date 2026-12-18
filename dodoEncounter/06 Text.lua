@@ -16,14 +16,11 @@ dodoDB = dodoDB or {}
 local C_EncounterTimeline = C_EncounterTimeline
 local C_Timer             = C_Timer
 local CreateFrame         = CreateFrame
-local GetInstanceInfo     = GetInstanceInfo
 local GetTime             = GetTime
-local IsInInstance        = IsInInstance
 local UIParent            = UIParent
 local ipairs              = ipairs
 local math_abs            = math.abs
 local math_max            = math.max
-local select              = select
 local table_insert        = table.insert
 local table_remove        = table.remove
 local table_sort          = table.sort
@@ -32,6 +29,7 @@ local wipe                = wipe
 local SOUND_DEFAULT_TEXT = {
     Adds         = "쫄 소환",
     AOE          = "광역기",
+    CC           = "CC",
     Dispel       = "해제",
     Dodge        = "바닥 피하기",
     Frontal      = "전방",
@@ -53,8 +51,8 @@ local SOUND_DEFAULT_TEXT = {
 
 local ROW_W             = 300
 local ROW_GAP           = 4
-local DEFAULT_ICON_SIZE = 30
-local DEFAULT_FONT_SIZE = 15
+local DEFAULT_ICON_SIZE = 34
+local DEFAULT_FONT_SIZE = 16
 
 local anchor_frame   = nil
 local active_alerts  = {}
@@ -180,7 +178,8 @@ hide_all_alerts = function()
 end
 
 -- custom_text: Data.lua entry.text (non-secret) 있으면 사용, 없으면 info.spellName(secret→setter)
-local function show_alert(eventID, info, role, custom_text)
+-- remaining: 있으면 타임라인 대신 이 값(초)을 남은 시간으로 사용 (쫄 스킬용)
+local function show_alert(eventID, info, role, custom_text, remaining)
     local ec = dodo.Colors and dodo.Colors.Encounter
     local c  = ec and role and role ~= "Other" and ec[role]
     for _, entry in ipairs(active_alerts) do
@@ -196,7 +195,7 @@ local function show_alert(eventID, info, role, custom_text)
             else
                 entry.name_fs:SetTextColor(1, 1, 1, 1)
             end
-            local r = C_EncounterTimeline.GetEventTimeRemaining and C_EncounterTimeline.GetEventTimeRemaining(eventID)
+            local r = remaining or (C_EncounterTimeline.GetEventTimeRemaining and C_EncounterTimeline.GetEventTimeRemaining(eventID))
             if r and r > 0 then entry.icon_cd:SetCooldown(GetTime(), r) end
             return
         end
@@ -216,7 +215,7 @@ local function show_alert(eventID, info, role, custom_text)
     else
         row.name_fs:SetTextColor(1, 1, 1, 1)
     end
-    local r = C_EncounterTimeline.GetEventTimeRemaining and C_EncounterTimeline.GetEventTimeRemaining(eventID)
+    local r = remaining or (C_EncounterTimeline.GetEventTimeRemaining and C_EncounterTimeline.GetEventTimeRemaining(eventID))
     if r and r > 0 then row.icon_cd:SetCooldown(GetTime(), r) else row.icon_cd:Clear() end
 
     table_insert(active_alerts, row)
@@ -225,6 +224,17 @@ local function show_alert(eventID, info, role, custom_text)
 
     local timer_dur = (r and r > 0) and (r + 1) or 6
     C_Timer.After(timer_dur, function() hide_alert(eventID) end)
+end
+
+-- 쫄 스킬 알림 (타임라인 이벤트 없이 호출): key = 알림 식별자, text 없으면 sound 의 기본 문구
+function dodo.Encounter.ShowTextAlert(key, icon_file_id, text, sound, role, remaining)
+    if not dodo.Encounter.IsEnabled() then return end
+    if dodoDB.enableEncounterText == false then return end
+    show_alert(key, { iconFileID = icon_file_id }, role, text or SOUND_DEFAULT_TEXT[sound], remaining)
+end
+
+function dodo.Encounter.HideTextAlert(key)
+    hide_alert(key)
 end
 
 -- ==============================
@@ -243,13 +253,25 @@ local global_rule_used   = {}   -- rule_index → true (seq 없는 규칙 슬롯
 local temp_to_rule_idx   = {}   -- tempID → rule_index (해제용 역참조)
 local seq_counter        = {}   -- dur_key → 발동 횟수 (seq 규칙 round-robin용)
 
+-- 매칭 결과 콜백: fn(kind, tempID, entry)  kind = "match" | "release" | "clear"
+local match_callbacks = {}
+
+function dodo.Encounter.RegisterMatchCallback(fn)
+    if type(fn) == "function" then match_callbacks[#match_callbacks + 1] = fn end
+end
+
+local function fire_match(kind, temp_id, entry)
+    for i = 1, #match_callbacks do match_callbacks[i](kind, temp_id, entry) end
+end
+
 local function flush_pending_adds()
     flush_scheduled = false
     if not current_encounter or #pending_adds == 0 then
         wipe(pending_adds)
         return
     end
-    local data    = dodo.EncounterData and dodo.EncounterData[current_encounter]
+    local bosses  = dodo.Encounter.BossData[dodo.Encounter.Context.instanceID]
+    local data    = bosses and bosses[current_encounter]
     local rules   = data and data.rules
     local entries = data and data.events
     if not rules or not entries then
@@ -277,6 +299,7 @@ local function flush_pending_adds()
             if not pending_id_set[tempID] then
                 local still_alive = C_EncounterTimeline.GetEventInfo(tempID)
                 if not still_alive then
+                    fire_match("release", tempID, temp_to_entry[tempID])
                     global_rule_used[ruleIdx] = nil
                     temp_to_rule_idx[tempID]  = nil
                     temp_to_entry[tempID]     = nil
@@ -370,13 +393,17 @@ local function flush_pending_adds()
             end
             temp_to_rule_idx[pev.tempID] = best_i
             local e = by_eid[rules[best_i].eID]
-            if e and e.enable ~= false then temp_to_entry[pev.tempID] = e end
+            if e and e.enable ~= false then
+                temp_to_entry[pev.tempID] = e
+                fire_match("match", pev.tempID, e)
+            end
         end
     end
     wipe(pending_adds)
 end
 
 local function clear_encounter_state()
+    fire_match("clear")
     current_encounter = nil
     wipe(pending_adds)
     wipe(temp_to_entry)
@@ -395,7 +422,6 @@ local function show_preview()
     if not dodo.Encounter.IsEnabled() then return end
     if dodoDB.enableEncounterText == false then return end
     if is_preview then return end
-    if not (EditModeManagerFrame and EditModeManagerFrame.editModeActive) then return end
     is_preview = true
     local row   = create_row()
     row.eventID = PREVIEW_ID
@@ -443,10 +469,11 @@ local function on_timeline_highlight(eventID)
     if dodoDB.enableEncounterText == false then return end
     if not (C_EncounterTimeline and C_EncounterTimeline.GetEventInfo) then return end
 
-    local inInstance, instanceType = IsInInstance()
-    if not inInstance or (instanceType ~= "party" and instanceType ~= "raid") then return end
+    local Context = dodo.Encounter.Context
+    if not Context.inInstance or (Context.instanceType ~= "party" and Context.instanceType ~= "raid") then return end
 
-    if not (dodo.EncounterData and current_encounter and dodo.EncounterData[current_encounter]) then return end
+    local bosses = dodo.Encounter.BossData[Context.instanceID]
+    if not (bosses and current_encounter and bosses[current_encounter]) then return end
 
     local info = C_EncounterTimeline.GetEventInfo(eventID)
     -- info.source = non-secret → 비교 허용
@@ -463,6 +490,7 @@ local function on_timeline_highlight(eventID)
 end
 
 local function release_rule_slot(eventID)
+    fire_match("release", eventID, temp_to_entry[eventID])
     local idx = temp_to_rule_idx[eventID]
     if idx then
         global_rule_used[idx] = nil
@@ -496,28 +524,29 @@ local function on_event(self, event, arg1)
         if dodoDB.encounterTextIconSize  == nil then dodoDB.encounterTextIconSize  = DEFAULT_ICON_SIZE end
         if dodoDB.encounterTextFontSize  == nil then dodoDB.encounterTextFontSize  = DEFAULT_FONT_SIZE end
         local LEM = LibStub("LibEditMode")
-        local _dp = { point="CENTER", relativePoint="CENTER", xOfs=10, yOfs=-170 }
+        local _dp = { point="CENTER", relativePoint="CENTER", xOfs=8, yOfs=-160 }
         local _sv = dodoDB.editMode and dodoDB.editMode["EncounterText"]
         local _pt = (_sv and _sv.point) and _sv or _dp
         anchor_frame = CreateFrame("Frame", "dodoEditModeEncounterText", UIParent)
         anchor_frame:SetSize(ROW_W, DEFAULT_ICON_SIZE)
         anchor_frame:SetPoint(_pt.point, UIParent, _pt.relativePoint or _pt.point, _pt.xOfs or 0, _pt.yOfs or 0)
-        LEM:AddFrame(anchor_frame, function(f, l, p, x, y)
+        LEM:AddFrame(anchor_frame, function(_, _, p, x, y)
             dodoDB.editMode = dodoDB.editMode or {}
             dodoDB.editMode["EncounterText"] = { point=p, relativeTo="UIParent", relativePoint=p, xOfs=x, yOfs=y }
         end, { point=_pt.point, x=_pt.xOfs or 0, y=_pt.yOfs or 0 }, "보스 알림")
         LEM:AddFrameSettings(anchor_frame, {
             { kind=LEM.SettingType.Slider, name="아이콘 크기", default=DEFAULT_ICON_SIZE, minValue=16, maxValue=48, valueStep=1,
               disabled=function() return not dodo.Encounter.IsEnabled() end,
-              get=function(l) return get_icon_size() end,
-              set=function(l,v) dodoDB.encounterTextIconSize=v; refresh_rows() end },
+              get=function() return get_icon_size() end,
+              set=function(_, v) dodoDB.encounterTextIconSize=v; refresh_rows() end },
             { kind=LEM.SettingType.Slider, name="텍스트 크기", default=DEFAULT_FONT_SIZE, minValue=10, maxValue=24, valueStep=1,
               disabled=function() return not dodo.Encounter.IsEnabled() end,
-              get=function(l) return get_font_size() end,
-              set=function(l,v) dodoDB.encounterTextFontSize=v; refresh_rows() end },
+              get=function() return get_font_size() end,
+              set=function(_, v) dodoDB.encounterTextFontSize=v; refresh_rows() end },
         })
-        anchor_frame:HookScript("OnShow", show_preview)
-        anchor_frame:HookScript("OnHide", hide_preview)
+        LEM:RegisterCallback("enter", show_preview)
+        LEM:RegisterCallback("exit", hide_preview)
+        if LEM:IsInEditMode() then show_preview() end
         dodo.EncounterApplyText()
         self:UnregisterEvent("PLAYER_LOGIN")
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -526,6 +555,7 @@ local function on_event(self, event, arg1)
     elseif event == "ENCOUNTER_START" then
         -- arg1 = encounterID
         current_encounter = arg1
+        fire_match("clear")
         wipe(pending_adds)
         wipe(temp_to_entry)
         flush_scheduled   = false

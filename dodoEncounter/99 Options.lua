@@ -10,7 +10,7 @@ dodoDB = dodoDB or {}
 -- ==============================
 dodo.EC_DEFAULTS = {
     enableEncounter                    = true,
-    -- 텍스트 알림 (04 Text.lua DEFAULT_ICON_SIZE / DEFAULT_FONT_SIZE 와 동일)
+    -- 텍스트 알림 (06 Text.lua DEFAULT_ICON_SIZE / DEFAULT_FONT_SIZE 와 동일)
     enableEncounterText                = true,
     encounterTextIconSize              = 30,
     encounterTextFontSize              = 15,
@@ -48,6 +48,7 @@ dodo.RegisterOption("우두머리 경보", function(category)
         "우두머리 경보 기능을 활성화합니다.",
         D.enableEncounter, function(val)
             dodoDB.enableEncounter = val
+            dodo.Encounter.ApplyContext() -- 공통 컨텍스트 이벤트 등록/해제 (03 TrashCD 시작/정지 포함)
             if dodo.EncounterApplyText then dodo.EncounterApplyText() end
             if dodo.EncounterApplySounds then dodo.EncounterApplySounds() end
             if dodo.EncounterUpdateTimelineVisual then dodo.EncounterUpdateTimelineVisual() end

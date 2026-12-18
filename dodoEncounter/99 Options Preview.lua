@@ -76,7 +76,7 @@ local function start_text_cycle(mixin)
     apply()
 end
 
--- 텍스트 탭: 04 Text.lua DEFAULT_ICON_SIZE / DEFAULT_FONT_SIZE 동일
+-- 텍스트 탭: 06 Text.lua DEFAULT_ICON_SIZE / DEFAULT_FONT_SIZE 동일
 local TEXT_ICON          = 132355
 local TEXT_ICON_SIZE_DEF = 30
 local TEXT_FONT_SIZE_DEF = 15
@@ -110,14 +110,14 @@ function dodoEncounterPreviewMixin:OnLoad()
 	local base = self:GetFrameLevel() + 1
 
 	-- ── 텍스트 알림 미리보기 ──────────────────────────────
-	-- 04 Text.lua create_row() 구조:
+	-- 06 Text.lua create_row() 구조:
 	--   icon_frame LEFT(+5,0) / name_fs LEFT(icon.RIGHT,+8) / RIGHT(-5)
 	--   Cooldown으로 남은시간 표시 (SetCooldown → 숫자 카운트다운)
 	local tf = CreateFrame("Frame", nil, self)
 	tf:SetFrameLevel(base)
 	self.textFrame = tf
 
-	-- 아이콘 (LibIcon:Create — 04 Text.lua create_row() 동일 패턴)
+	-- 아이콘 (LibIcon:Create — 06 Text.lua create_row() 동일 패턴)
 	local icon_lf = dodo.LibIcon:Create("dodoEncounterTextPreviewIcon", tf, {
 		iconsize = { TEXT_ICON_SIZE_DEF, TEXT_ICON_SIZE_DEF },
 	})

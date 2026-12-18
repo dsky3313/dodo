@@ -9,7 +9,7 @@
 
 -- ==============================
 -- 보관용: 구 레이드 (TOC 미등록, 로드되지 않음)
--- 복원: 아래 항목을 02 Data.lua 의 dodo.EncounterData / dodo.EncounterMapBosses 에 붙여넣기
+-- 복원: 아래 항목을 03 DataBoss.lua 의 dodo.Encounter.BossData[인스턴스 ID] 안에 encounterID 키로 붙여넣기 (아래 EncounterMapBosses 는 인스턴스 ID → encounterID 대응 참고용)
 -- ==============================
 ---@diagnostic disable: unused-local
 

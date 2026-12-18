@@ -7,7 +7,7 @@ dodoDB = dodoDB or {}
 
 -- 데이터수집 버튼 → dodoEncounterDumpDB 저장 + 리로드 (WTF\...\SavedVariables\dodoEncounter.lua 기록)
 --   season : 모험 안내서 "현재 시즌" 탭 인스턴스 → 보스 → 능력(섹션 트리)
---   maps   : dodo.EncounterMapBosses 에 있는 mapID 인스턴스 (전 확장팩 탭 검색)
+--   maps   : dodo.Encounter.BossData 에 있는 인스턴스 ID 의 인스턴스 (전 확장팩 탭 검색)
 --   events : C_EncounterEvents 전체 eventID → spellID / 한글 스펠명
 -- 타임라인 기록 (useEncounterRecord) → dodoEncounterDumpDB.records (풀마다 1개, 최근 RECORD_MAX개 유지)
 --   added  : ENCOUNTER_TIMELINE_EVENT_ADDED 순서대로 { t=풀 후 경과초, id, dur=eventInfo.duration, spellID?, name? }
@@ -160,6 +160,29 @@ local function dump_events()
     return out, n
 end
 
+-- 쫄 몹 데이터(03 DataTrash TrashData)의 스킬 spellID → 한글 스킬명 (03 TrashCD 가 로드되지 않았으면 건너뜀)
+--   { [mapID] = { [npcID] = { [spellID] = "한글명" } } }
+local function dump_trashcd()
+    local root = dodo.Encounter and dodo.Encounter.TrashData
+    if not root then return nil, 0 end
+    local out, n = {}, 0
+    for map_id, mobs in pairs(root) do
+        local by_npc = {}
+        for npc_id, mob in pairs(mobs) do
+            if mob.spells then
+                local by_spell = {}
+                for spell_id in pairs(mob.spells) do
+                    by_spell[spell_id] = C_Spell.GetSpellName(spell_id)
+                    n = n + 1
+                end
+                by_npc[npc_id] = by_spell
+            end
+        end
+        out[map_id] = by_npc
+    end
+    return out, n
+end
+
 local function run_dump()
     local prev_tier = EJ_GetCurrentTier()
     local num_tiers = EJ_GetNumTiers()
@@ -169,7 +192,7 @@ local function run_dump()
     each_tier_instance(num_tiers, nil, function(inst) season[#season + 1] = inst end)
 
     -- dodo 데이터 mapID 인스턴스 (전 탭)
-    local want = dodo.EncounterMapBosses or {}
+    local want = dodo.Encounter.BossData or {}
     local maps, n_maps = {}, 0
     for tier = 1, num_tiers do
         each_tier_instance(tier, function(map_id) return want[map_id] and not maps[map_id] end, function(inst)
@@ -183,6 +206,7 @@ local function run_dump()
     end
 
     local events, n_events = dump_events()
+    local trashcd, n_trashcd = dump_trashcd()
 
     if prev_tier then EJ_SelectTier(prev_tier) end
 
@@ -190,8 +214,9 @@ local function run_dump()
     dodoEncounterDumpDB.season = season
     dodoEncounterDumpDB.maps   = maps
     dodoEncounterDumpDB.events = events
-    print(string_format("[%sdodo|r] 데이터수집 완료: 현재 시즌 %d, dodo 인스턴스 %d (못 찾음: %s), 이벤트 %d",
-        _col, #season, n_maps, #miss > 0 and table_concat(miss, ",") or "없음", n_events))
+    dodoEncounterDumpDB.trashCD = trashcd
+    print(string_format("[%sdodo|r] 데이터수집 완료: 현재 시즌 %d, dodo 인스턴스 %d (못 찾음: %s), 이벤트 %d, 쫄 스킬 %d",
+        _col, #season, n_maps, #miss > 0 and table_concat(miss, ",") or "없음", n_events, n_trashcd))
 end
 
 -- 99 Options.lua "데이터수집" 버튼 → 수집 후 리로드 (리로드 시 SavedVariables 기록)

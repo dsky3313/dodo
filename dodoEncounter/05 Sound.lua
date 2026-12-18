@@ -15,10 +15,8 @@ dodoDB = dodoDB or {}
 -- ==============================
 local C_EncounterEvents      = C_EncounterEvents
 local CreateFrame            = CreateFrame
-local GetInstanceInfo        = GetInstanceInfo
 local GetSpecialization      = GetSpecialization
 local GetSpecializationInfo  = GetSpecializationInfo
-local IsInInstance           = IsInInstance
 local PlaySoundFile          = PlaySoundFile
 local UnitGroupRolesAssigned = UnitGroupRolesAssigned
 local ipairs                 = ipairs
@@ -33,11 +31,26 @@ local SOUND_ROOT ="Interface\\AddOns\\dodo\\Media\\Sound\\Encounter\\"
 ---@field file    string 사운드 파일 경로
 ---@field channel string 재생 채널
 
----@alias dodo.SoundKey "Adds"|"AOE"|"Dispel"|"Dodge"|"Frontal"|"Intermission"|"Interrupt"|"Phase"|"Pool"|"Share"|"Soak"|"Spread"|"Tank"|"Wave"
+---@alias dodo.SoundKey
+---| "Adds"          # 쫄 소환
+---| "AOE"           # 광역기
+---| "CC"            # 군중 제어
+---| "Dispel"       # 해제
+---| "Dodge"         # 바닥 피하기
+---| "Frontal"       # 전방
+---| "Intermission"  # 사이페
+---| "Interrupt"     # 차단
+---| "Phase"         # 페이즈 전환
+---| "Pool"          # 바닥 유도
+---| "Share"         # 같이 맞기
+---| "Soak"          # 바닥 밟기
+---| "Spread"        # 산개
+---| "Tank"          # 탱커
+---| "Wave"          # 파도
 
 ---@class dodo.EncounterEntry
 ---@field eventID integer
----@field role    "Tank"|"Heal"|"Phase"|"Adds"|"ETC"|"Other"
+---@field role    dodo.EncounterRole
 ---@field sound   dodo.SoundKey|nil
 ---@field enable  boolean|nil
 
@@ -49,12 +62,13 @@ local SOUND_ROOT ="Interface\\AddOns\\dodo\\Media\\Sound\\Encounter\\"
 -- sound: edge-tts (ko-KR-SunHiNeural, 속도 +16%, 피치 +10Hz, 볼륨 +30%)
 --   설치: python -m pip install edge-tts
 --   생성: python -m edge_tts --voice ko-KR-SunHiNeural --rate=+16% --pitch=+10Hz --volume=+30% --text "바닥 피하기" --write-media Dodge.mp3
---   파일명 = SOUND_MAP 키, 문구 = 04 Text.lua SOUND_DEFAULT_TEXT
+--   파일명 = SOUND_MAP 키, 문구 = 06 Text.lua SOUND_DEFAULT_TEXT
 ---@type table<dodo.SoundKey, dodo.SoundData>
 local SOUND_MAP = {
     Adds         = { file = SOUND_ROOT .. "Adds.mp3",         channel = "Master" },
     AOE          = { file = SOUND_ROOT .. "AOE.mp3",          channel = "Master" },
-    Dispel       = { file = SOUND_ROOT .. "Dispel.mp3",       channel = "Master" },
+    CC           = { file = SOUND_ROOT .. "CC.mp3",           channel = "Master" },
+    Dispel       = { file = SOUND_ROOT .. "Dispel.mp3",      channel = "Master" },
     Dodge        = { file = SOUND_ROOT .. "Dodge.mp3",        channel = "Master" },
     Frontal      = { file = SOUND_ROOT .. "Frontal.mp3",      channel = "Master" },
     Intermission = { file = SOUND_ROOT .. "Intermission.mp3", channel = "Master" },
@@ -105,12 +119,11 @@ local function apply_sounds()
     if dodoDB.enableEncounterSound == false then return end
     if not (C_EncounterEvents and C_EncounterEvents.SetEventSound) then return end
 
-    local inInstance, instanceType = IsInInstance()
-    if not inInstance or (instanceType ~= "party" and instanceType ~= "raid") then return end
+    local Context = dodo.Encounter.Context
+    if not Context.inInstance or (Context.instanceType ~= "party" and Context.instanceType ~= "raid") then return end
 
-    local mapID    = select(8, GetInstanceInfo())
-    local boss_ids = dodo.EncounterMapBosses and dodo.EncounterMapBosses[mapID]
-    if not boss_ids then return end
+    local all_events = dodo.Encounter.GetDungeonEvents(Context.instanceID)
+    if not all_events then return end
 
     local raw_role = UnitGroupRolesAssigned("player")
     local role = raw_role
@@ -126,15 +139,6 @@ local function apply_sounds()
 
     local et = EncounterTimeline
     if et then et:UnregisterEvent("ENCOUNTER_TIMELINE_STATE_UPDATED") end
-    local all_events = {}
-    for _, eid in ipairs(boss_ids) do
-        local boss_data = dodo.EncounterData and dodo.EncounterData[eid]
-        if boss_data and boss_data.events then
-            for _, ev in ipairs(boss_data.events) do
-                all_events[#all_events + 1] = ev
-            end
-        end
-    end
     applied_eids = {}
     for _, entry in ipairs(all_events) do
         local eids = entry.eventID and { entry.eventID }
@@ -159,6 +163,14 @@ dodo.EncounterApplySounds = apply_sounds
 dodo.EncounterPlaySoundKey = function(key)
     if not key or key == "none" then return end
     local s = SOUND_MAP[key]
+    if s then PlaySoundFile(s.file, s.channel) end
+end
+
+-- 쫄 스킬용: 소리 알림 설정 + 사용자 소리 교체(soundEncounter<키>)를 적용해 재생 (보스는 get_sound → SetEventSound)
+function dodo.Encounter.PlaySound(key)
+    if not dodo.Encounter.IsEnabled() then return end
+    if dodoDB.enableEncounterSound == false then return end
+    local s = get_sound(key)
     if s then PlaySoundFile(s.file, s.channel) end
 end
 

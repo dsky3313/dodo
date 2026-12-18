@@ -16,8 +16,6 @@ dodoDB = dodoDB or {}
 local C_EncounterEvents = C_EncounterEvents
 local CreateColor = CreateColor
 local CreateFrame = CreateFrame
-local GetInstanceInfo = GetInstanceInfo
-local IsInInstance = IsInInstance
 local ipairs = ipairs
 
 local dodoColors = dodo.Colors
@@ -49,26 +47,16 @@ local function update_visual()
     if not dodo.Encounter.IsEnabled() then return end
     if dodoDB.enableEncounterTimelineColor == false then return end
 
-    local inInstance, instanceType = IsInInstance()
-    if not inInstance or (instanceType ~= "party" and instanceType ~= "raid") then return end
+    local Context = dodo.Encounter.Context
+    if not Context.inInstance or (Context.instanceType ~= "party" and Context.instanceType ~= "raid") then return end
 
-    local mapID   = select(8, GetInstanceInfo())
-    local boss_ids = dodo.EncounterMapBosses and dodo.EncounterMapBosses[mapID]
-    if not boss_ids then return end
+    local all_events = dodo.Encounter.GetDungeonEvents(Context.instanceID)
+    if not all_events then return end
 
     local spell_map = dodo.Encounter.GetSpellMap()
 
     local et = EncounterTimeline
     if et then et:UnregisterEvent("ENCOUNTER_TIMELINE_STATE_UPDATED") end
-    local all_events = {}
-    for _, eid in ipairs(boss_ids) do
-        local boss_data = dodo.EncounterData and dodo.EncounterData[eid]
-        if boss_data and boss_data.events then
-            for _, ev in ipairs(boss_data.events) do
-                all_events[#all_events + 1] = ev
-            end
-        end
-    end
     applied_eids = {}
     for _, entry in ipairs(all_events) do
         local eids = entry.eventID and { entry.eventID }
