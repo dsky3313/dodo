@@ -75,8 +75,12 @@ local function update_button(button)
         return
     end
 
-    local bagID  = button:GetBagID()
-    local slotID = button:GetID()
+    local bagID, slotID
+    if button.GetBankTabID then
+        bagID, slotID = button:GetBankTabID(), button:GetContainerSlotID()
+    else
+        bagID, slotID = button:GetBagID(), button:GetID()
+    end
     if bagID == nil or not slotID or slotID == 0 then
         if button.__dodo_set_icon then button.__dodo_set_icon:Hide() end
         if button.__dodo_set_text then button.__dodo_set_text:Hide() end
@@ -103,7 +107,16 @@ local function update_frame(frame)
     end
 end
 
+-- BankPanel 훅 콜백 — 풀의 활성 버튼 순회
+local function update_bank(panel)
+    if not panel or not panel:IsShown() then return end
+    for btn in panel:EnumerateValidItems() do
+        update_button(btn)
+    end
+end
+
 local function update_all_visible()
+    update_bank(BankPanel)
     for i = 1, 13 do
         local frame = _G["ContainerFrame" .. i]
         if frame and frame:IsShown() then update_frame(frame) end
@@ -132,6 +145,14 @@ f:SetScript("OnEvent", function(self, event, arg1)
         end
         for i = 1, 13 do hook_frame(_G["ContainerFrame" .. i]) end
         hook_frame(ContainerFrameCombinedBags)
+        if BankPanel then
+            hooksecurefunc(BankPanel, "GenerateItemSlotsForSelectedTab", update_bank)
+            hooksecurefunc(BankPanel, "RefreshAllItemsForSelectedTab", update_bank)
+            BankPanel:HookScript("OnShow", function(panel)
+                rebuild_cache()
+                update_bank(panel)
+            end)
+        end
         rebuild_cache()
         self:UnregisterEvent("PLAYER_LOGIN")
 
