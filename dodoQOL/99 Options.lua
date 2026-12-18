@@ -16,6 +16,7 @@ dodo.QOL_DEFAULTS = {
     useDeleteNow          = true,
     useFriends            = true,
     enableMerchant        = true,
+    enableAuctionQuickSearch = true,
     enableKeystoneModule  = true,
     useKeyRoll            = true,
     useCinematicSkip      = true,
@@ -34,6 +35,7 @@ dodo.QOL_DEFAULTS = {
     enableEJAchievements  = true,  enableEJID           = true,
     enablePlayerMemo      = true,
     enableSkyriding       = true,
+    enableGCD             = true,  gcdIconSize          = 40,  gcdSpellCount = 5,  gcdTimeout = 15,  gcdSpacing = 1,
     enableEquipSet        = true,
     enableToken           = true,
     autoAccept            = false,  autoAcceptShiftSkip  = true,
@@ -81,6 +83,8 @@ local function qol_update_module_state()
     if dodo.PortalRoomUpdateVisual then dodo.PortalRoomUpdateVisual() end
     if dodo.WowheadLink then dodo.WowheadLink() end
     if dodo.SkyridingUpdateVisual then dodo.SkyridingUpdateVisual() end
+    if dodo.AuctionQuickSearchUpdateVisual then dodo.AuctionQuickSearchUpdateVisual() end
+    if dodo.GCDUpdateVisual then dodo.GCDUpdateVisual() end
 end
 
 dodo.RegisterOption("편의기능", function(category)
@@ -260,6 +264,11 @@ dodo.RegisterOption("편의기능", function(category)
     T(dodo.UI:SettingsCheckbox(category, "enableMerchant", "자동 판매 & 수리",
         "상인 창을 열 때, 잡템 판매 및 장비 자동 수리를 진행합니다.",
         D.enableMerchant, nil))
+    T(dodo.UI:SettingsCheckbox(category, "enableAuctionQuickSearch", "경매장 빠른검색",
+        "경매장 우측에 인챈트·보석·도핑 아이콘 패널을 표시합니다. 아이콘을 클릭하면 해당 아이템을 검색합니다.",
+        D.enableAuctionQuickSearch, function()
+            if dodo.AuctionQuickSearchUpdateVisual then dodo.AuctionQuickSearchUpdateVisual() end
+        end))
     T(dodo.UI:SettingsCheckbox(category, "enablePlayerMemo", "플레이어 메모",
             "플레이어별 메모를 관리하고, 같은 파티 진입 시 팝업 알림을 표시합니다.\n친구창 하단 '메모'탭에서 사용가능.",
             D.enablePlayerMemo, function(val)
@@ -313,6 +322,11 @@ dodo.RegisterOption("편의기능", function(category)
         D.enableSkyriding, function(val)
             if dodoDB then dodoDB.enableSkyriding = val end
             if dodo.SkyridingUpdateVisual then dodo.SkyridingUpdateVisual() end
+        end))
+    T(dodo.UI:SettingsCheckbox(category, "enableGCD", "주문시전 기록",
+        "최근 사용한 주문/아이템 아이콘을 표시합니다.\n크기, 개수, 위치 등은 편집모드에서 변경합니다.",
+        D.enableGCD, function()
+            if dodo.GCDUpdateVisual then dodo.GCDUpdateVisual() end
         end))
 
     local function _shown() return master:GetValue() end
