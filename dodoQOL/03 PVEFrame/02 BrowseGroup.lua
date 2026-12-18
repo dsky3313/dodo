@@ -35,13 +35,25 @@ local init_browse_group_btn = CreateFrame("Frame")
 -- ==============================
 -- 기능 2: 상태 업데이트
 -- ==============================
-local browse_groups_btn = nil
 local return_groups_btn = nil
+local bgb_moved = false
+
+-- 정품 BrowseGroupsButton 원위치 복원 (파티원이면 다시 숨김)
+local function restore_browse_btn()
+    if not bgb_moved then return end
+    local viewer = lfg_list_frame and lfg_list_frame.ApplicationViewer
+    local bgb = viewer and viewer.BrowseGroupsButton
+    if not bgb then return end
+    bgb_moved = false
+    bgb:ClearAllPoints()
+    bgb:SetPoint("BOTTOMLEFT", viewer, "BOTTOMLEFT", -3, 4)
+    if not UnitIsGroupLeader("player") then bgb:Hide() end
+end
 
 local function update_btn()
     local is_enabled = (dodo.QOLIsEnabled("useBrowseGroup"))
     if not is_enabled or not lfg_list_frame then
-        if browse_groups_btn and browse_groups_btn:IsShown() then browse_groups_btn:Hide() end
+        restore_browse_btn()
         if return_groups_btn and return_groups_btn:IsShown() then return_groups_btn:Hide() end
         return
     end
@@ -56,11 +68,15 @@ local function update_btn()
     local shown_app = viewer and viewer:IsShown()
     local shown_search = search and search:IsShown()
 
-    -- 파티 탐색하기
-    if shown_app and (not is_leader) and active then
-        if browse_groups_btn and not browse_groups_btn:IsShown() then browse_groups_btn:Show() end
+    -- 파티 탐색하기 (정품 버튼을 파티원에게도 표시 — 직접 클릭해야 Search() taint 없음)
+    local bgb = viewer and viewer.BrowseGroupsButton
+    if bgb and shown_app and (not is_leader) and active then
+        bgb:ClearAllPoints()
+        bgb:SetPoint("TOP", lfg_list_frame, "BOTTOM", -100, 26)
+        bgb:Show()
+        bgb_moved = true
     else
-        if browse_groups_btn and browse_groups_btn:IsShown() then browse_groups_btn:Hide() end
+        restore_browse_btn()
     end
 
     -- 파티로 돌아가기
@@ -68,17 +84,6 @@ local function update_btn()
         if return_groups_btn and not return_groups_btn:IsShown() then return_groups_btn:Show() end
     else
         if return_groups_btn and return_groups_btn:IsShown() then return_groups_btn:Hide() end
-    end
-end
-
-local function on_browse_click()
-    if not lfg_list_frame then return end
-    local viewer = lfg_list_frame.ApplicationViewer
-    local bgb = viewer and viewer.BrowseGroupsButton
-    if bgb then
-        if bgb:IsEnabled() then
-            bgb:Click()
-        end
     end
 end
 
@@ -93,7 +98,7 @@ local function on_return_click()
 end
 
 local function on_lfg_hide()
-    if browse_groups_btn then browse_groups_btn:Hide() end
+    restore_browse_btn()
     if return_groups_btn then return_groups_btn:Hide() end
 end
 
@@ -104,13 +109,6 @@ local function init_btn()
     lfg_list_frame = _G.LFGListFrame
     if not lfg_list_frame or is_initialized then return end
 
-    if not browse_groups_btn then
-        browse_groups_btn = CreateFrame("Button", "browseGroupsBtn", lfg_list_frame, "UIPanelButtonTemplate")
-        browse_groups_btn:SetSize(144, 22)
-        browse_groups_btn:SetText(GROUP_FINDER_BROWSE or "파티 탐색하기")
-        browse_groups_btn:Hide()
-    end
-
     if not return_groups_btn then
         return_groups_btn = CreateFrame("Button", "returnGroupsBtn", lfg_list_frame, "UIPanelButtonTemplate")
         return_groups_btn:SetSize(144, 22)
@@ -118,10 +116,6 @@ local function init_btn()
         return_groups_btn:Hide()
     end
     
-    browse_groups_btn:SetParent(lfg_list_frame)
-    browse_groups_btn:ClearAllPoints()
-    browse_groups_btn:SetPoint("TOP", lfg_list_frame, "BOTTOM", -100, 26)
-
     return_groups_btn:SetParent(lfg_list_frame)
     return_groups_btn:ClearAllPoints()
     return_groups_btn:SetPoint("TOP", lfg_list_frame, "BOTTOM", -100, 26)
@@ -132,16 +126,14 @@ local function init_btn()
     local back_btn = search and search.BackButton
     if back_btn then
         local strata = back_btn:GetFrameStrata()
-        browse_groups_btn:SetFrameStrata(strata); browse_groups_btn:SetFrameLevel(500)
         return_groups_btn:SetFrameStrata(strata); return_groups_btn:SetFrameLevel(500)
     end
-
-    -- 클릭: 파티 탐색하기
-    browse_groups_btn:SetScript("OnClick", on_browse_click)
 
     -- 클릭: 파티로 돌아가기
     return_groups_btn:SetScript("OnClick", on_return_click)
 
+    -- 블리자드가 SetShown(isPartyLeader)로 숨긴 직후 다시 표시
+    hooksecurefunc("LFGListApplicationViewer_UpdateInfo", update_btn)
     if viewer then viewer:HookScript("OnShow", update_btn) end
     if search then search:HookScript("OnShow", update_btn) end
     lfg_list_frame:HookScript("OnHide", on_lfg_hide)
@@ -169,7 +161,7 @@ local function toggle_events()
             init_browse_group_btn:UnregisterEvent("PARTY_LEADER_CHANGED")
             init_browse_group_btn:UnregisterEvent("LFG_LIST_ACTIVE_ENTRY_UPDATE")
         end
-        if browse_groups_btn and browse_groups_btn:IsShown() then browse_groups_btn:Hide() end
+        restore_browse_btn()
         if return_groups_btn and return_groups_btn:IsShown() then return_groups_btn:Hide() end
     end
 end
