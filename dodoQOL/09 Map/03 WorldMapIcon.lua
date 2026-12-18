@@ -36,6 +36,9 @@ local PinDefs = {
         { x=0.6116, y=0.7453, icon=PinIcon.inn },
         { x=0.7474, y=0.1749, icon=PinIcon.portal_a, name="대격변 차원문", desc="바쉬르, 심원의 영지, 울둠, 톨 바라드, 하이잘, 황혼의고원" },
     },
+    [424] = { -- 판다리아
+        { x=0.6787, y=0.6759, icon=PinIcon.portal_a, name="스톰윈드 차원문" },
+    },
     [539] = { -- 어둠달 골짜기
         { x=0.3287, y=0.1554, icon=PinIcon.portal_a, name="아쉬란 차원문" },
     },
@@ -51,10 +54,12 @@ local PinDefs = {
     },
     [622] = { -- 폭풍방패
         { x=0.6077, y=0.3782, icon=PinIcon.portal_a, name="스톰윈드 차원문" },
+        { x=0.5292, y=0.4677, icon=PinIcon.bank },
         { x=0.3054, y=0.4841, icon=PinIcon.flight },
     },
     [627] = { -- 달라란 (부서진 섬)
         { x=0.3957, y=0.6317, icon=PinIcon.portal_a, name="스톰윈드 차원문" },
+        { x=0.5541, y=0.2404, icon=PinIcon.portal_h, name="오그리마 차원문" },
     },
     [876] = { -- 쿨 티라스
         { x=0.6141, y=0.4986, icon=PinIcon.portal_a, name="보랄러스 차원문의 방", desc="스톰윈드, 아이언포지, 엑소다르" },
