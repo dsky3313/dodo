@@ -314,15 +314,13 @@ end
 -- ==============================
 -- 우클릭 메뉴 훅
 -- ==============================
-local function unit_menu_handler(owner, root, contextData)
+local function unit_menu_handler(root, contextData)
     local name, server = UnitName(contextData.unit)
     if not name or issecretvalue(name) then return end
     local realm    = (server and server ~= "") and server or GetRealmName()
     local key_full = name .. "-" .. realm
     local list     = dodoDBmemo.playerMemoList
     local used_key = list and (list[key_full] and key_full or list[name] and name)
-    root:CreateDivider()
-    root:CreateTitle("dodo")
     root:CreateButton(used_key and "메모 편집" or "메모 추가", function()
         local cur_list = dodoDBmemo.playerMemoList
         local cur_key  = cur_list and (cur_list[key_full] and key_full or cur_list[name] and name)
@@ -330,12 +328,9 @@ local function unit_menu_handler(owner, root, contextData)
         PM.OpenAndFill(key_full, note)
     end)
 end
+dodo.UI:RegisterUnitMenu(unit_menu_handler)
 
 local function hook_menus()
-    Menu.ModifyMenu("MENU_UNIT_PLAYER",       unit_menu_handler)
-    Menu.ModifyMenu("MENU_UNIT_PARTY",        unit_menu_handler)
-    Menu.ModifyMenu("MENU_UNIT_RAID_PLAYER",  unit_menu_handler)
-    Menu.ModifyMenu("MENU_UNIT_ENEMY_PLAYER", unit_menu_handler)
     hooksecurefunc("LFGListSearchEntry_Update",  lfg_update)
     hooksecurefunc("LFGListSearchEntry_OnEnter", lfg_tooltip)
 end

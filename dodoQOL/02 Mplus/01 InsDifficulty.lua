@@ -165,7 +165,7 @@ local ui_ready = false
 
 local function build_panel()
     -- dodo.UI 표준 포트레이트 패널로 전환 (닫기 버튼 숨김 옵션 true 전달)
-    difficulty_frame = dodo.UI:CreatePortraitPanel("DifficultySelector", "인스턴스 난이도", true)
+    difficulty_frame = dodo.UI:CreatePortraitPanel("DifficultySelector", "인스턴스 난이도", true, false)
     difficulty_frame:SetFrameStrata("LOW")
     difficulty_frame:SetSize(230, 124)
 

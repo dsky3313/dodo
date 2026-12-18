@@ -253,7 +253,7 @@ function dodo.UI:CreatePortraitPanel(name, title_text, hide_close_button, bg) --
     if frame.Bg then
         frame.Bg:SetVertexColor(0.08, 0.08, 0.08, 0.8)
     end
-    if bg then
+    if bg ~= false then -- 기본값 true
         local bgTex = frame:CreateTexture(nil, "BACKGROUND")
         bgTex:SetAtlas("collections-background-tile")
         bgTex:SetPoint("TOPLEFT", 6, -2)
@@ -843,4 +843,31 @@ function dodo.UI:AddFriendsFrameTab(label, tab_id, lw, rw)
     if tab.LeftHighlight then tab.LeftHighlight:SetWidth(lw) end
     if tab.RightHighlight then tab.RightHighlight:SetWidth(rw) end
     return tab
+end
+
+-- ==============================
+-- 유닛 우클릭 메뉴 "dodo" 공용 섹션
+-- ==============================
+-- 각 모듈이 dodo.UI:RegisterUnitMenu(fn) 으로 등록 → 메뉴가 열릴 때 구분선 + "dodo" 제목 아래 등록 순서(TOC 로드 순서)대로 fn(root, contextData) 호출
+local unit_menu_entries = {}
+local UNIT_MENU_TAGS = { "MENU_UNIT_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER", "MENU_UNIT_ENEMY_PLAYER" }
+
+local function unit_menu_handler(_, root, contextData)
+    local unit = contextData and contextData.unit
+    if not unit or not UnitIsPlayer(unit) then return end
+    root:CreateDivider()
+    root:CreateTitle("dodo")
+    for i = 1, #unit_menu_entries do
+        unit_menu_entries[i](root, contextData)
+    end
+end
+
+---@param fn fun(root: table, contextData: table)
+function dodo.UI:RegisterUnitMenu(fn)
+    if #unit_menu_entries == 0 then
+        for i = 1, #UNIT_MENU_TAGS do
+            Menu.ModifyMenu(UNIT_MENU_TAGS[i], unit_menu_handler)
+        end
+    end
+    unit_menu_entries[#unit_menu_entries + 1] = fn
 end
