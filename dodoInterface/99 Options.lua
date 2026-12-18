@@ -17,6 +17,7 @@ dodo.INTERFACE_DEFAULTS = {
     dmgMeterSnap            = true,
     dmgMeterResetButton     = true,
     dmgMeterAutoResetMplus  = true,
+    dmgMeterAutoDamageType  = true,
 
     -- 대화창
     useFontOutline          = true,
@@ -68,6 +69,7 @@ dodo.RegisterOption("인터페이스", function(category)
     T(dodo.UI:SettingsCheckbox(category, "dmgMeterSyncSize",        "창 크기 동기화",   "피해량 전투기 창 크기를 dodo와 동기화합니다.",                       D.dmgMeterSyncSize,        dodo.UpdateDamageMeterSyncState))
     T(dodo.UI:SettingsCheckbox(category, "dmgMeterResetButton",     "초기화 버튼 생성", "피해량 전투기에 전투 데이터 초기화 버튼을 추가합니다.",               D.dmgMeterResetButton,     dodo.UpdateDamageMeterResetState))
     T(dodo.UI:SettingsCheckbox(category, "dmgMeterAutoResetMplus", "쐐기 시작 시 자동 초기화", "쐐기 던전 시작 시 피해량 전투기를 자동으로 초기화합니다.", D.dmgMeterAutoResetMplus,  nil))
+    T(dodo.UI:SettingsCheckbox(category, "dmgMeterAutoDamageType", "입던 시 피해량 자동 전환", "던전/공격대 입장 시 피해량 전투기 모든 창을 피해량 항목으로 전환합니다.", D.dmgMeterAutoDamageType, nil))
 
     -- 대화창
     T(dodo.UI:SettingsSectionHeader(category, "대화창"))

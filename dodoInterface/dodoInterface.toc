@@ -11,6 +11,7 @@
 01 DamageMeter/Reset.lua
 01 DamageMeter/Sync.lua
 01 DamageMeter/EnableAlways.lua
+# 01 DamageMeter/AutoType.lua
 02 ChatFrame/Core.lua
 02 ChatFrame/Font.lua
 02 ChatFrame/GuildButton.lua
