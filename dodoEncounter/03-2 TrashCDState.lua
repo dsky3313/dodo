@@ -32,7 +32,9 @@ local POLL_BATCH = 10
 local CreateFrame = CreateFrame
 local GetTime = GetTime
 local UnitAffectingCombat = UnitAffectingCombat
+local UnitCanAttack = UnitCanAttack
 local UnitExists = UnitExists
+local UnitIsDead = UnitIsDead
 local issecretvalue = issecretvalue
 local pairs = pairs
 local string_format = string.format
@@ -294,7 +296,11 @@ function State.PollNameplateCombat(now, batchSize)
     if batchSize < 1 then batchSize = POLL_BATCH end
     for _ = 1, batchSize do
         if poll_index < 1 or poll_index > MAX_NAMEPLATES then poll_index = 1 end
-        State.RefreshUnitCombat("nameplate" .. poll_index, now)
+        local unit = "nameplate" .. poll_index
+        -- 비적대/사망 이름표는 건너뜀: Runtime 이 바로 추적 해제해서 "전투 시작" 감지가 폴링마다 반복됨
+        if not UnitExists(unit) or (UnitCanAttack("player", unit) and not UnitIsDead(unit)) then
+            State.RefreshUnitCombat(unit, now)
+        end
         poll_index = poll_index + 1
         if poll_index > MAX_NAMEPLATES then poll_index = 1 end
     end

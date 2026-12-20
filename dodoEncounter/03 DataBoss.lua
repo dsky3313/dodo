@@ -55,10 +55,10 @@ dodo.Encounter.BossData = {
     [1762] = { -- 왕들의 안식처
         [2139] = { -- 황금 날뱀
             events = {
-                { spellID = 265773,  role = "Other"                         }, -- 황금 뱉기
-                { spellID = 265910,  role = "Tank",  sound = "Tank"         }, -- 꼬리 난타
-                { spellID = 1311987, role = "Heal",  sound = "AOE"          }, -- 구불구불 돌풍
-                { spellID = 265923,  role = "Phase", sound = "Intermission" }, -- 더러운 돈의 부름
+                { spellID = 265773,  role = "Other", sound = "Marked" }, -- 황금 뱉기
+                { spellID = 265910,  role = "Tank",  sound = "Tank"   },   -- 꼬리 난타
+                { spellID = 1311987, role = "Heal",  sound = "AOE"    },    -- 구불구불 돌풍
+                { spellID = 265923,  role = "Adds", sound = "Adds"    },    -- 더러운 돈의 부름
             },
             rules = {
                 { dur = 5,  eID = 265773  }, { dur = 8,  eID = 265910 },
@@ -69,9 +69,9 @@ dodo.Encounter.BossData = {
         },
         [2142] = { -- 장의사 음침바
             events = {
-                { spellID = 1311956, role = "Other"                         }, -- 부패 태우기
+                { spellID = 1311956, role = "Other", sound = "Pool"         }, -- 부패 태우기
                 { spellID = 267702,  role = "Phase", sound = "Intermission" }, -- 매장
-                { spellID = 267618,  role = "Other"                         }, -- 체액 흡수
+                { spellID = 267618,  role = "Other", sound = "Dodge"        }, -- 체액 흡수
                 { spellID = 1312146, role = "Adds",  sound = "Adds"         }, -- 각성의 격돌
             },
             rules = {

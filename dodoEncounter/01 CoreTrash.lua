@@ -74,7 +74,7 @@ end
 
 -- 디버그 로그는 채팅 대신 dodoEncounterDumpDB.trashDebug 에 줄 단위로 저장
 -- (/reload 또는 로그아웃 때 WTF\...\SavedVariables\dodoEncounter.lua 에 기록: 시각 / GetTime / 내용)
-local DEBUG_LOG_MAX = 3000
+local DEBUG_LOG_MAX = 10000
 local DEBUG_LOG_TRIM = 1000 -- 가득 차면 오래된 줄을 이만큼 버림
 local debug_session_started = false
 

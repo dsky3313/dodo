@@ -36,6 +36,7 @@ local SOUND_DEFAULT_TEXT = {
     Intermission = "사이페",
     Interrupt    = "차단",
     Knockback    = "넉백",
+    Marked       = "대상 힐",
     Phase        = "페이즈 전환",
     Pool         = "바닥 유도" ,
     Share        = "같이 맞기",
