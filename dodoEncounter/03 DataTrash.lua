@@ -2270,6 +2270,47 @@ dodo.Encounter.TrashData = {
         },
     },
     [2859] = { -- 눈부신 골짜기
+        [245473] = { -- 가시 샙터
+            level = 90,
+            power = 1,
+            boss = "2,3",
+            nonElite = false,
+            isLieutenant = false,
+            hasCreatureFamily = false,
+            noCastSkill = false,
+            hasCastSpell = false,
+            hasChannelSpell = true,
+            spells = {
+                [1314883] = { -- 사냥의 도약
+                    role = "Phase",
+                    sound = "CC",
+                    channelTime = 5,
+                    cdMode = "CAST_START",
+                    first = 5.8,
+                    cd = { 20.7 },
+                },
+            },
+        },
+        [245484] = { -- 불빛깃털 꽃잎날개 (전투 로그 실측, ㅈ)
+            level = 90,
+            power = 1,
+            boss = "1,2",
+            nonElite = false,
+            isLieutenant = false,
+            hasCreatureFamily = false,
+            noCastSkill = false,
+            hasCastSpell = true,
+            hasChannelSpell = false,
+            spells = {
+                [1238294] = { -- 방향상실의 비명 (차단 가능, 시전 시간 미확인)
+                    role = "Other",
+                    sound = "Interrupt",
+                    targetAPIExists = false,
+                    first = 10.7,
+                    cd = { 22.3 },
+                },
+            },
+        },
         [245346] = { -- 신록의 숲감시자
             level = 91,
             power = 1,

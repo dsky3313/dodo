@@ -35,7 +35,7 @@ dodo.EC_DEFAULTS = {
     soundEncounterSpread               = "Spread",
     soundEncounterTank                 = "Tank",
     soundEncounterWave                 = "Wave",
-    -- 디버그: 타임라인 기록 (02 DataDump.lua)
+    -- 디버그: 전투 데이터 수집 = 타임라인(02 DataDump.lua) + 쫄CD 로그(01 CoreTrash.lua)
     useEncounterRecord                 = false,
 }
 
@@ -182,13 +182,13 @@ dodo.RegisterOption("우두머리 경보", function(category)
     -- ── 디버그 (두 탭 모두, 최하단) ─────────────────────────
     C(dodo.UI:SettingsSectionHeader(category, "디버그"))
 
-    C(dodo.UI:SettingsButton(category, "데이터수집", "데이터수집", function()
+    C(dodo.UI:SettingsButton(category, "던전 정보 수집", "던전 정보 수집", function()
             if dodo.EncounterCollectData then dodo.EncounterCollectData() end
         end,
         "모험안내서 정보를 기록합니다."))
 
-    C(dodo.UI:SettingsCheckbox(category, "useEncounterRecord", "타임라인 기록",
-        "우두머리 전투마다 타임라인 이벤트 시간을 기록합니다.",
+    C(dodo.UI:SettingsCheckbox(category, "useEncounterRecord", "전투 데이터 수집",
+        "우두머리 타임라인과 쫄CD를 기록합니다.",
         D.useEncounterRecord, function(val)
             dodoDB.useEncounterRecord = val
             if dodo.EncounterUpdateRecorder then dodo.EncounterUpdateRecorder() end

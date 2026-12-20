@@ -31,6 +31,7 @@ local NORMAL_BORDER = dodo.Colors.Primary.Black         -- 평소: 검정
 local ROLE_BORDER = {
     Tank = dodo.Colors.Encounter.Tank,
     Heal = dodo.Colors.Encounter.Heal,
+    Phase = dodo.Colors.Encounter.Phase,
 }
 
 -- ==============================
@@ -325,7 +326,7 @@ local function apply_cooldown(icon, row)
     cooldown:Show()
 end
 
--- 테두리 색: 탱커/힐러 스킬은 우두머리 경보 타임라인과 같은 역할 색, 그 외는 평소 검정 / 준비됨 초록
+-- 테두리 색: 탱커/힐러/페이즈 스킬은 우두머리 경보 타임라인과 같은 역할 색, 그 외는 평소 검정 / 준비됨 초록
 local function apply_border(icon, ready, role)
     local color = ROLE_BORDER[role] or (ready == true and READY_BORDER or NORMAL_BORDER)
     icon.border:SetBackdropBorderColor(color.r, color.g, color.b, 1)

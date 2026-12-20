@@ -38,9 +38,9 @@ setmetatable(TrashCD, {
         end
         debug_on = value == true
         if debug_on then
-            print("[" .. _col .. "dodo|r] 쫄CD 디버그 |cff00ff00켜짐|r — 기록은 /reload 후 SavedVariables dodoEncounter.lua 의 trashDebug 에 저장됩니다.")
+            print("[" .. _col .. "dodo|r] 전투 데이터 수집 |cff00ff00켜짐|r - 우두머리 타임라인과 쫄CD를 기록합니다. (/reload 시 저장)")
         else
-            print("[" .. _col .. "dodo|r] 쫄CD 디버그 |cffff0000꺼짐|r")
+            print("[" .. _col .. "dodo|r] 전투 데이터 수집 |cffff0000꺼짐|r")
         end
     end,
 })
@@ -74,17 +74,26 @@ end
 
 -- 디버그 로그는 채팅 대신 dodoEncounterDumpDB.trashDebug 에 줄 단위로 저장
 -- (/reload 또는 로그아웃 때 WTF\...\SavedVariables\dodoEncounter.lua 에 기록: 시각 / GetTime / 내용)
-local DEBUG_LOG_MAX = 10000
-local DEBUG_LOG_TRIM = 1000 -- 가득 차면 오래된 줄을 이만큼 버림
+-- 인스턴스 한 번 = 로그 한 벌: trashDebug(이번) / trashDebugPrev(직전). 인스턴스 밖에서는 기록 안 함
+local DEBUG_LOG_MAX = 50000 -- 이상 반복 대비 안전 상한 (37분 던전 약 13,500줄)
+local DEBUG_LOG_TRIM = 5000 -- 가득 차면 오래된 줄을 이만큼 버림
+local DEBUG_RUN_ROTATE_MIN = 500 -- 쐐기 시작 때 이보다 짧은 로그(돌 넣기 전)는 그대로 이어 씀
 local debug_session_started = false
 
 function TrashCD.DebugPrint(msg)
     if not TrashCD.debug then return end
+    local Context = TrashCD.Context
+    if not Context.inInstance then return end
     dodoEncounterDumpDB = dodoEncounterDumpDB or {}
-    local log = dodoEncounterDumpDB.trashDebug
-    if type(log) ~= "table" then
+    local db = dodoEncounterDumpDB
+    local log = db.trashDebug
+    -- trashDebugRun 은 저장됨: 던전 안 /reload·재접속은 이어 쓰고, 나갔다 들어오면 새 로그
+    if type(log) ~= "table" or db.trashDebugRun ~= Context.instanceID then
+        if type(log) == "table" and #log > 0 then db.trashDebugPrev = log end
         log = {}
-        dodoEncounterDumpDB.trashDebug = log
+        db.trashDebug = log
+        db.trashDebugRun = Context.instanceID
+        debug_session_started = false
     end
     local n = #log
     if n >= DEBUG_LOG_MAX then
@@ -103,6 +112,11 @@ end
 -- 컨텍스트(던전 진입/이탈, 쐐기 시작 등)가 바뀔 때 01 CoreBoss 가 호출
 local function on_context_changed(event, old_in_instance)
     local Context = TrashCD.Context
+    local db = dodoEncounterDumpDB
+    if db and (not Context.inInstance
+        or (event == "CHALLENGE_MODE_START" and db.trashDebug and #db.trashDebug > DEBUG_RUN_ROTATE_MIN)) then
+        db.trashDebugRun = nil -- 다음 기록 때 새 로그 시작
+    end
     local population = TrashCD.Population
     if population then
         if old_in_instance ~= Context.inInstance then

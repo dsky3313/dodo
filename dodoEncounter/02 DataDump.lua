@@ -5,7 +5,7 @@
 local dodo = _G.dodo
 dodoDB = dodoDB or {}
 
--- 데이터수집 버튼 → dodoEncounterDumpDB 저장 + 리로드 (WTF\...\SavedVariables\dodoEncounter.lua 기록)
+-- 던전 정보 수집 버튼 → dodoEncounterDumpDB 저장 + 리로드 (WTF\...\SavedVariables\dodoEncounter.lua 기록)
 --   season : 모험 안내서 "현재 시즌" 탭 인스턴스 → 보스 → 능력(섹션 트리)
 --   maps   : dodo.Encounter.BossData 에 있는 인스턴스 ID 의 인스턴스 (전 확장팩 탭 검색)
 --   events : C_EncounterEvents 전체 eventID → spellID / 한글 스펠명
@@ -215,11 +215,11 @@ local function run_dump()
     dodoEncounterDumpDB.maps   = maps
     dodoEncounterDumpDB.events = events
     dodoEncounterDumpDB.trashCD = trashcd
-    print(string_format("[%sdodo|r] 데이터수집 완료: 현재 시즌 %d, dodo 인스턴스 %d (못 찾음: %s), 이벤트 %d, 쫄 스킬 %d",
+    print(string_format("[%sdodo|r] 던전 정보 수집 완료: 현재 시즌 %d, dodo 인스턴스 %d (못 찾음: %s), 이벤트 %d, 쫄 스킬 %d",
         _col, #season, n_maps, #miss > 0 and table_concat(miss, ",") or "없음", n_events, n_trashcd))
 end
 
--- 99 Options.lua "데이터수집" 버튼 → 수집 후 리로드 (리로드 시 SavedVariables 기록)
+-- 99 Options.lua "던전 정보 수집" 버튼 → 수집 후 리로드 (리로드 시 SavedVariables 기록)
 function dodo.EncounterCollectData()
     run_dump()
     C_UI.Reload()
@@ -314,7 +314,12 @@ end
 
 -- 토글 OFF → 모든 이벤트 해제 (백그라운드 소모 0)
 function dodo.EncounterUpdateRecorder()
-    if dodoDB.useEncounterRecord then
+    -- "전투 데이터 수집" 은 쫄CD 디버그 로그도 함께 켜고 끔 (값이 바뀔 때만 대입: 채팅 안내 중복 방지)
+    local on = dodoDB.useEncounterRecord == true
+    local TrashCD = dodo.Encounter.TrashCD
+    if TrashCD.debug ~= on then TrashCD.debug = on end
+
+    if on then
         record_frame:RegisterEvent("ENCOUNTER_START")
         record_frame:RegisterEvent("ENCOUNTER_END")
     else
