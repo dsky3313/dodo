@@ -105,7 +105,7 @@ local function create_container(frame)
 			initializeFrame  = function(btn)
 				local hb = frame.healthBar
 				if hb then btn:SetFrameLevel(hb:GetFrameLevel()) end
-				local tint = btn:CreateTexture(nil, "ARTWORK")
+				local tint = btn:CreateTexture(nil, "BORDER", nil, 1) -- 체력 채움 위, 역할 아이콘(ARTWORK) 아래
 				tint:SetAllPoints(healthTexture)
 				local texPath = healthTexture:GetTexture()
 				if texPath then tint:SetTexture(texPath) end
