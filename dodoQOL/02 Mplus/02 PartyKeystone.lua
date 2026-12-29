@@ -71,10 +71,9 @@ local party_data = {}
 local is_challenge_active = false
 local is_preview_active = false
 
-local open_raid_lib = nil
-local openraid_cb_handle = {}
 local lib_keystone = nil
 local keystone_cb_handle = {}
+local on_keystone_received -- 아래에서 정의 (모듈 재활성화 시 콜백 재등록용)
 
 local main_frame = nil
 local rows = {}
@@ -138,32 +137,6 @@ local function update_visibility_condition()
         main_frame:Show()
     else
         main_frame:Hide()
-    end
-end
-
--- ==============================
--- 외부 애드온 데이터 동기화 (Details!)
--- ==============================
-local function read_from_details()
-    local lib = _G.LibStub and _G.LibStub("LibOpenRaid-1.0", true)
-    if not lib or not lib.GetAllKeystonesInfo then return end
-
-    local allInfo = lib.GetAllKeystonesInfo()
-    local numMembers = GetNumSubgroupMembers()
-
-    for i = 1, numMembers do
-        local unitName, realm = UnitName("party" .. i)
-        if unitName then
-            local full = (realm and realm ~= "") and (unitName .. "-" .. realm) or unitName
-            local info = allInfo[full] or allInfo[unitName]
-            if info then
-                local mapID = info.challengeMapID or 0
-                local level = info.level or 0
-                if not issecretvalue(mapID) and not issecretvalue(level) and mapID > 0 and level > 0 then
-                    party_data[unitName] = { unit = "party" .. i, name = unitName, mapID = mapID, level = level }
-                end
-            end
-        end
     end
 end
 
@@ -365,14 +338,6 @@ local function render_party_ui_throttled()
     C_Timer.After(0.2, on_party_ui_timer)
 end
 
-local function on_openraid_keystone_update()
-    if not (dodoDB and dodo.QOLIsEnabled("enableKeystoneModule")) then return end
-    if not InCombatLockdown() then
-        read_from_details()
-        render_party_ui_throttled()
-    end
-end
-
 -- ==============================
 -- 모듈 On/Off 활성화 상태 제어
 -- ==============================
@@ -395,17 +360,14 @@ local function update_module_state()
         UnregisterStateDriver(main_frame, "visibility")
         main_frame:Hide()
         main_frame:UnregisterAllEvents()
-        if open_raid_lib then
-            open_raid_lib.UnregisterCallback(openraid_cb_handle, "KeystoneUpdate")
-        end
         if lib_keystone then
             lib_keystone.Unregister(keystone_cb_handle)
         end
     else
         main_frame:Show()
         main_frame:UnregisterAllEvents()
-        if open_raid_lib then
-            open_raid_lib.RegisterCallback(openraid_cb_handle, "KeystoneUpdate", on_openraid_keystone_update)
+        if lib_keystone then
+            lib_keystone.Register(keystone_cb_handle, on_keystone_received)
         end
 
         if is_challenge_active then
@@ -531,7 +493,7 @@ local function create_ui()
     end
 end
 
-local function on_keystone_received(keyLevel, keyMapID, playerRating, playerName, channel)
+function on_keystone_received(keyLevel, keyMapID, playerRating, playerName, channel)
     if not (dodoDB and dodo.QOLIsEnabled("enableKeystoneModule")) then return end
     if InCombatLockdown() then return end
     if not playerName then return end
@@ -579,15 +541,6 @@ local function initialize()
 
     create_ui()
 
-    -- 라이브러리 연결
-    open_raid_lib = _G.LibStub and _G.LibStub("LibOpenRaid-1.0", true)
-
-    -- 12.0.0: CooldownManager.GetPlayerCooldownStatus가 secret value 직접 비교해 에러 발생
-    -- dodo는 keystone 기능만 사용하므로 cooldown 동기화 함수 무력화
-    if open_raid_lib and open_raid_lib.CooldownManager then
-        open_raid_lib.CooldownManager.GetPlayerCooldownStatus = function() return 0, 0, 0, 0, 0 end
-    end
-
     -- LibKeystone 연결
     lib_keystone = _G.LibStub and _G.LibStub("LibKeystone", true)
     if lib_keystone then
@@ -607,7 +560,6 @@ end
 local function delayed_entering_world()
     update_my_keystone()
     if IsInGroup() then
-        read_from_details()
         if lib_keystone then
             lib_keystone.Request("PARTY")
         end
@@ -616,7 +568,6 @@ local function delayed_entering_world()
 end
 
 local function delayed_roster_retry()
-    read_from_details()
     if lib_keystone then
         lib_keystone.Request("PARTY")
     end
@@ -636,8 +587,6 @@ local function delayed_roster_update()
             end
         end
     end
-
-    read_from_details()
 
     if lib_keystone then
         lib_keystone.Request("PARTY")

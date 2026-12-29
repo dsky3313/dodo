@@ -15,7 +15,6 @@ local function select_page(settings, displayMode)
     settings.CooldownScroll:Hide()
     settings.GroupBuffFilter:Hide()
     if settings.dodoPageA then settings.dodoPageA:SetShown(displayMode == "dodoPageA") end
-    if settings.dodoPageB then settings.dodoPageB:SetShown(displayMode == "dodoPageB") end
 end
 
 -- 외부(설정창 버튼 등)에서 dodo 페이지 열기
@@ -64,7 +63,6 @@ local function hook_set_display_mode(settings)
     -- 표준 탭 클릭 시 (Blizzard secure 컨텍스트에서 실행됨): dodo 페이지만 숨김
     hooksecurefunc(settings, "SetDisplayMode", function(self, displayMode)
         if self.dodoPageA then self.dodoPageA:Hide() end
-        if self.dodoPageB then self.dodoPageB:Hide() end
     end)
 end
 
@@ -76,10 +74,8 @@ local function setup()
     if not settings then return end
 
     settings.dodoPageA = make_page(settings)
-    settings.dodoPageB = make_page(settings)
 
-    local tab_a = make_tab(settings, settings.GroupBuffsTab, "dodoPageA", "행동단축바 강조효과 강조", "Ping_Chat_Attack", 26)
-    make_tab(settings, tab_a, "dodoPageB", "dodo B", "Ping_Chat_Assist", 26)
+    make_tab(settings, settings.GroupBuffsTab, "dodoPageA", "행동단축바 강조효과 강조", "Ping_Chat_Attack", 26)
 
     hook_set_display_mode(settings)
 end

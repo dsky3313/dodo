@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="212 212 600 600" width="512" height="512">
+  <defs>
+    <linearGradient id="main" gradientUnits="userSpaceOnUse" x1="260" y1="256" x2="680" y2="768">
+      <stop offset="0" stop-color="#5CD0FF"/>
+      <stop offset="0.5" stop-color="#2486EB"/>
+      <stop offset="1" stop-color="#1A3A8C"/>
+    </linearGradient>
+    <linearGradient id="band" gradientUnits="userSpaceOnUse" x1="760" y1="270" x2="600" y2="680">
+      <stop offset="0" stop-color="#48BBFF"/>
+      <stop offset="0.55" stop-color="#1F6FD6"/>
+      <stop offset="1" stop-color="#17337D"/>
+    </linearGradient>
+  </defs>
+  <g transform="matrix(0.84 0 0 1 81.92 0)">
+    <path fill="url(#main)" d="M259 256H640C678 262 690 300 690 365C680 353 660 350 627 350H350C300 350 259 310 259 256Z"/>
+    <path fill="url(#main)" d="M272 637L355 430C372 392 400 375 445 375H495L390 637Z"/>
+    <path fill="url(#main)" d="M257 674H580L730 596C705 695 640 768 540 768H219Z"/>
+    <path fill="url(#band)" d="M640 256H685C755 256 804 310 804 380C804 398 801 413 795 428L728 600C700 655 650 674 559 674C581 660 593 640 603 615L675 435C684 410 690 390 690 365C690 300 680 262 640 256Z"/>
+  </g>
+</svg>

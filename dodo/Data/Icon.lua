@@ -199,6 +199,7 @@ function LibIcon:Create(name, parent, config)
         end
 
         self.cooldown:SetCooldown(startTime, duration) -- 쿨타임
+        if data.alwaysColor then isKnown = true end -- 미보유여도 컬러 표시
         local finalColor = not isKnown and fontColorTable.gray or color
         SetTextColorFromTable(self.Name, finalColor) -- 글자색
         self.icon:SetDesaturated(not isKnown) -- 흑백

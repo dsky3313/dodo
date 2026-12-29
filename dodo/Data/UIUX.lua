@@ -14,13 +14,20 @@ dodo.UI = dodo.UI or {}
 -- 캐싱
 -- ==============================
 local ButtonFrameTemplate_HidePortrait = ButtonFrameTemplate_HidePortrait
+local C_DurationUtil = C_DurationUtil
+local C_Spell = C_Spell
 local CreateFrame = CreateFrame
 local CreateMinimalSliderFormatter = CreateMinimalSliderFormatter
 local CreateSettingsListSectionHeaderInitializer = CreateSettingsListSectionHeaderInitializer
+local GetTime = GetTime
 local ipairs = ipairs
+local IsLoggedIn = IsLoggedIn
 local math_ceil = math.ceil
 local math_floor = math.floor
+local math_max = math.max
 local MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin
+local pcall = pcall
+local setmetatable = setmetatable
 local Settings = Settings
 local SettingsPanel = SettingsPanel
 local string_format = string.format
@@ -87,73 +94,9 @@ local function slider_update_value(main_frame)
     end
 end
 
-local function editbox_on_escape_pressed(self)
-    self:SetText(self.old_text or "")
-    self:ClearFocus()
-end
-
-local function editbox_on_enter_pressed(self)
-    if self.set_func then
-        self.set_func(self:GetText())
-    end
-    self:ClearFocus()
-end
-
-local function editbox_on_focus_gained(self)
-    self.old_text = self:GetText()
-end
-
 -- ==============================
 -- UI 요소
 -- ==============================
-function dodo.UI:SetComponentEnabled(comp, enabled)
-    if enabled then
-        comp:SetAlpha(1.0)
-        comp:Enable()
-        if comp.Text then comp.Text:SetTextColor(1, 1, 1) end
-    else
-        comp:SetAlpha(0.35)
-        comp:Disable()
-        if comp.Text then comp.Text:SetTextColor(0.5, 0.5, 0.5) end
-    end
-end
-
-function dodo.UI:SetSliderEnabled(slider_frame, enabled)
-    if enabled then
-        slider_frame:SetAlpha(1.0)
-        if slider_frame.Slider and slider_frame.Slider.Slider then
-            slider_frame.Slider.Slider:Enable()
-        end
-    else
-        slider_frame:SetAlpha(0.35)
-        if slider_frame.Slider and slider_frame.Slider.Slider then
-            slider_frame.Slider.Slider:Disable()
-        end
-    end
-end
-
-function dodo.UI:SetDropdownEnabled(dd, enabled)
-    if enabled then
-        dd:SetAlpha(1.0)
-        dd:Enable()
-    else
-        dd:SetAlpha(0.35)
-        dd:Disable()
-    end
-end
-
-function dodo.UI:SetEditBoxEnabled(eb, enabled)
-    if enabled then
-        eb:SetAlpha(1.0)
-        eb:Enable()
-        if eb.Label then eb.Label:SetTextColor(1, 1, 1) end
-    else
-        eb:SetAlpha(0.35)
-        eb:Disable()
-        if eb.Label then eb.Label:SetTextColor(0.5, 0.5, 0.5) end
-    end
-end
-
 function dodo.UI:CreateCheckbox(parent, label, get_func, set_func)
     local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     cb:SetSize(32, 32)
@@ -261,58 +204,6 @@ function dodo.UI:CreatePortraitPanel(name, title_text, hide_close_button, bg) --
         frame.Background = bgTex
     end
     return frame
-end
-
--- extend_top=false: Inset 상단 기본값 y=-60 (수리상인)
--- extend_top=true : Inset 상단을 y=-87로 내림 (친구창)
-function dodo.UI:CreateButtonPanel(name, title_text, hide_close_button, extend_top)
-    local frame = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
-    if hide_close_button and frame.CloseButton then
-        frame.CloseButton:Hide()
-    end
-    frame:SetFrameStrata("MEDIUM")
-    frame.TitleContainer.TitleText:SetText(title_text or "")
-    local inset = frame.Inset
-    inset:ClearAllPoints()
-    inset:SetPoint("TOPLEFT",     frame, "TOPLEFT",     9,  extend_top and -87 or -60)
-    inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6,  26)
-    -- 스크롤 (FriendsFrame 패턴: ScrollFrame + MinimalScrollBar 분리)
-    local scroll = CreateFrame("ScrollFrame", name and (name .. "Scroll") or nil, inset)
-    scroll:SetPoint("TOPLEFT",     inset, "TOPLEFT",      0,   0)
-    scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -22,  2)
-    local scrollbar = CreateFrame("EventFrame", nil, inset, "MinimalScrollBar")
-    scrollbar:SetPoint("TOPLEFT",    scroll, "TOPRIGHT",    5, -4)
-    scrollbar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 5,  2)
-    ScrollUtil.InitScrollFrameWithScrollBar(scroll, scrollbar)
-    frame.Scroll    = scroll
-    frame.ScrollBar = scrollbar
-    return frame
-end
-
-function dodo.UI:CreateEditBox(parent, get_func, set_func, label_text, is_read_only)
-    local eb = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-    eb:SetSize(130, 22)
-    eb:SetAutoFocus(false)
-    eb.get_func = get_func
-    eb.set_func = set_func
-    eb.is_read_only = is_read_only
-    eb:SetText(get_func() or "")
-    eb:SetScript("OnEscapePressed", editbox_on_escape_pressed)
-    eb:SetScript("OnEnterPressed", editbox_on_enter_pressed)
-    eb:SetScript("OnEditFocusGained", editbox_on_focus_gained)
-    if is_read_only then
-        eb:SetScript("OnTextChanged", function(self, userInput)
-            if userInput then self:SetText(self.old_text or "") end
-        end)
-    end
-    if label_text and label_text ~= "" then
-        local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        label:SetText(label_text)
-        label:SetPoint("LEFT", eb, "LEFT", -157, 0)
-        eb.Label = label
-    end
-    return eb
 end
 
 -- ==============================
@@ -446,35 +337,36 @@ end
 function dodo.UI:SettingsTabbedPreview(category, tabs, mixin_ref)
     local layout = SettingsPanel:GetLayout(category)
     if not layout then return end
-    local initializer = Settings.CreatePanelInitializer("dodoTabbedPreviewTemplate", {})
+    local initializer = Settings.CreatePanelInitializer("dodoTabbedPreviewHostTemplate", {})
     initializer.GetExtent = function(self)
         if mixin_ref and type(mixin_ref.GetExtent) == "function" then
             return mixin_ref.GetExtent()
         end
         return 100
     end
+    local view -- 이 미리보기 전용 프레임. 한 번만 만들고, 설정창이 주는 행 프레임으로 옮겨 붙임
     initializer.InitFrame = function(self, frame)
         frame:SetHeight(self:GetExtent())
-        -- 다른 모듈의 미리보기가 이 프레임을 이미 썼으면 재초기화
-        if frame._dodo_mixin ~= mixin_ref then
-            frame._dodo_mixin = mixin_ref
-            frame._dodo_init  = false
-            -- 이전 mixin의 자식 프레임 숨김 (NineSlice 제외)
-            for _, child in ipairs({ frame:GetChildren() }) do
-                if child ~= frame.NineSlice then
-                    child:Hide()
-                end
-            end
-            frame._tabs      = nil
-            frame._tab_group = nil
+        -- 이 행을 쓰던 다른 모듈의 미리보기 숨김
+        local old = frame._dodo_view
+        if old and old ~= view and old:GetParent() == frame then old:Hide() end
+
+        local is_new = not view
+        if is_new then
+            view = CreateFrame("Frame", nil, frame, "dodoTabbedPreviewTemplate")
+        elseif view:GetParent() ~= frame then
+            view:SetParent(frame)
         end
-        if not frame._dodo_init then
-            frame._dodo_init = true
+        frame._dodo_view = view
+        view:ClearAllPoints()
+        view:SetAllPoints(frame)
+
+        if is_new then
             -- 탭 동적 생성: 미리보기 레이블 오른쪽부터 좌→우 순서
-            frame._tabs = {}
-            local prev = frame.PreviewLabel
+            view._tabs = {}
+            local prev = view.PreviewLabel
             for i, label in ipairs(tabs) do
-                local tab = CreateFrame("Button", nil, frame, "MinimalTabTemplate")
+                local tab = CreateFrame("Button", nil, view, "MinimalTabTemplate")
                 tab:SetHeight(30)
                 tab:SetPoint("LEFT", prev, "RIGHT", i == 1 and 10 or 0, 0)
                 if tab.Text then
@@ -483,29 +375,30 @@ function dodo.UI:SettingsTabbedPreview(category, tabs, mixin_ref)
                 else
                     tab:SetText(label)
                 end
-                frame._tabs[i] = tab
+                view._tabs[i] = tab
                 prev = tab
             end
             if type(mixin_ref) == "table" then
-                Mixin(frame, mixin_ref)
-                if frame.OnLoad then frame:OnLoad() end
+                Mixin(view, mixin_ref)
+                if view.OnLoad then view:OnLoad() end
             end
-            if #frame._tabs > 0 then
+            if #view._tabs > 0 then
                 local tab_group = CreateRadioButtonGroup()
-                tab_group:AddButtons(frame._tabs)
+                tab_group:AddButtons(view._tabs)
                 tab_group:SelectAtIndex(1)
                 tab_group:RegisterCallback(ButtonGroupBaseMixin.Event.Selected, function(_, tab, tabIndex)
-                    if frame.OnTabSelected then frame:OnTabSelected(tabIndex) end
-                    if frame.Update then frame:Update() end
-                end, frame)
+                    if view.OnTabSelected then view:OnTabSelected(tabIndex) end
+                    if view.Update then view:Update() end
+                end, view)
                 EventRegistry:RegisterCallback("Settings.CategoryChanged", function()
-                    if frame.OnTabSelected then frame:OnTabSelected(1) end
+                    if view.OnTabSelected then view:OnTabSelected(1) end
                     tab_group:SelectAtIndex(1)
-                end)
-                frame._tab_group = tab_group
+                end, view)
+                view._tab_group = tab_group
             end
         end
-        if frame.Update then frame:Update() end
+        view:Show()
+        if view.Update then view:Update() end
     end
     layout:AddInitializer(initializer)
     return initializer
@@ -705,37 +598,25 @@ function dodoMultiDropDownMixin:Init(initializer)
     self.Dropdown:SetScript("OnLeave", function() SettingsTooltip:Hide() end)
     local items = data.items
     local func  = data.func
-    local mode  = data.mode
     self.Dropdown:SetupMenu(function(dropdown, rootDescription)
         for _, item in ipairs(items) do
-            if mode == "action" then
-                local cb = rootDescription:CreateCheckbox(
-                    item.text,
-                    function() return false end,
-                    function()
-                        if type(item.onClick) == "function" then item.onClick() end
-                    end
-                )
-                cb:AddInitializer(multi_dd_cb_init)
-            else
-                local key = item.key
-                local def = item.default  -- nil이면 기존 동작(nil → true), false/true이면 해당 기본값 사용
-                local function get_val()
-                    local v = dodoDB and dodoDB[key]
-                    if v == nil then return def ~= false end
-                    return v ~= false
-                end
-                local cb = rootDescription:CreateCheckbox(
-                    item.text,
-                    get_val,
-                    function()
-                        local new_val = not get_val()
-                        if dodoDB then dodoDB[key] = new_val end
-                        if type(func) == "function" then func(key, new_val) end
-                    end
-                )
-                cb:AddInitializer(multi_dd_cb_init)
+            local key = item.key
+            local def = item.default  -- nil이면 기존 동작(nil → true), false/true이면 해당 기본값 사용
+            local function get_val()
+                local v = dodoDB and dodoDB[key]
+                if v == nil then return def ~= false end
+                return v ~= false
             end
+            local cb = rootDescription:CreateCheckbox(
+                item.text,
+                get_val,
+                function()
+                    local new_val = not get_val()
+                    if dodoDB then dodoDB[key] = new_val end
+                    if type(func) == "function" then func(key, new_val) end
+                end
+            )
+            cb:AddInitializer(multi_dd_cb_init)
         end
     end)
 
@@ -744,15 +625,6 @@ end
 -- 멀티 체크박스 드롭다운 — items = { {text, key, default?}, ... }, 항목별 bool을 dodoDB[key]에 저장
 function dodo.UI:SettingsMultiDropDown(category, label, items, func, tooltip)
     local data = { label = label, tooltip = tooltip, items = items, func = func }
-    local init = Settings.CreatePanelInitializer("dodoMultiDropDownTemplate", data)
-    local layout = SettingsPanel:GetLayout(category)
-    if layout then layout:AddInitializer(init) end
-    return init
-end
-
--- 액션 드롭다운 — items = { {text, onClick}, ... }, 선택 시 onClick() 실행 (DB 저장 없음)
-function dodo.UI:SettingsActionDropDown(category, label, items, tooltip)
-    local data = { label = label, tooltip = tooltip, items = items, mode = "action" }
     local init = Settings.CreatePanelInitializer("dodoMultiDropDownTemplate", data)
     local layout = SettingsPanel:GetLayout(category)
     if layout then layout:AddInitializer(init) end
@@ -870,4 +742,430 @@ function dodo.UI:RegisterUnitMenu(fn)
         end
     end
     unit_menu_entries[#unit_menu_entries + 1] = fn
+end
+
+-- ==============================
+-- EncounterBar: 블리자드 우두머리 타이머 바 모양 (아이콘 + 바 + 스파크 + 글자, LEM 앵커 포함)
+-- ==============================
+-- 사용: local eb = dodo.UI:EncounterBar({
+--     group = { key="EncounterDungeonBar", label="던전 바",   -- 같은 key 면 앵커 하나를 공유
+--               default = { point="TOP", relativePoint="TOP", xOfs=0, yOfs=-200 } },
+--     bars = { { id="a", name="이름", spell=123, fallback_icon=134400, color=dodo.Colors..., dur=15,
+--                preview_text="15", preview_value=0.6,
+--                preview=true, preview_name="이름", preview_rank=1, -- 편집모드 미리보기 (rank 클수록 위)
+--                tick={ atlas="widgetstatusbar-bordertick", height=50, y=-2, remain=35 } } }, -- 선택: 눈금
+--     on_build = function(eb) end,                           -- 선택: 바 생성 직후
+-- })
+-- 배치: 위에서 아래로, 남은 시간이 많은 것부터. id 는 핸들마다 따로
+-- eb:Start(id, seconds, total)  타이머 바 (남은 시간 표시)
+-- eb:SetCount(id, n, total)     카운트 바 (n/total, 부드럽게 채움)
+-- eb:SetInfo(id, name, icon, color)  칸 내용 교체
+-- eb:Hide(id)                   id 생략 시 이 핸들의 바 전부
+-- eb:GetBarSize()               폭, 높이, 아이콘 배율
+local ENC_BAR_W, ENC_BAR_H, ENC_ICON_W, ENC_GAP = 300, 34, 34, 2
+local ENC_ICON_FALLBACK = 134400
+
+local ENC_VISIBLE = 5 -- 앵커(편집모드 상자) 높이(칸 수). 더 많으면 아래로 넘쳐 쌓임
+
+local EncounterBarMixin = {}
+local enc_groups = {}  -- key -> 묶음 { list = 모든 바, handles, anchor, driver, tail }
+local enc_pending = {}
+
+local function enc_set_icon(b)
+    local def = b.def
+    b.icon:SetTexture((def.spell and C_Spell.GetSpellTexture(def.spell)) or def.fallback_icon or ENC_ICON_FALLBACK)
+    if def.name_from_spell and def.spell then -- 이름을 주문 이름으로 (조회 실패 시 def.name 유지)
+        local spell_name = C_Spell.GetSpellName(def.spell)
+        if spell_name then b.name:SetText(spell_name) end
+    end
+end
+
+-- 묶음 배치: 앵커 위쪽부터 아래로. 남은 시간이 많은 것이 위, 적은 것이 아래
+-- group.tail(y): 마지막 바 아래 위치를 받아 외부 프레임(은신 오라 컨테이너)을 이어 붙임
+local function enc_compare(a, b)
+    local ka, kb = a.preview_rank or a.end_time, b.preview_rank or b.end_time
+    if ka == kb then return a.seq < b.seq end
+    return ka > kb
+end
+
+local enc_stack = {} -- 정렬용 재사용 테이블
+
+local function enc_relayout(group)
+    local count = 0
+    for i = 1, #group.list do
+        local b = group.list[i]
+        if b.root:IsShown() then
+            count = count + 1
+            enc_stack[count] = b
+        end
+    end
+    for i = #enc_stack, count + 1, -1 do enc_stack[i] = nil end
+    table.sort(enc_stack, enc_compare)
+    local y = 0
+    for i = 1, count do
+        local root = enc_stack[i].root
+        root:ClearAllPoints()
+        root:SetPoint("TOPLEFT", group.anchor, "TOPLEFT", 0, y)
+        y = y - (root:GetHeight() + ENC_GAP)
+    end
+    if group.tail then group.tail(y) end
+end
+
+-- 편집모드 "우두머리 능력"의 크기 / 아이콘 크기 / 막대 가로 길이를 그대로 따라감 (값 * 0.01)
+local function enc_read_setting(setting)
+    local ok, v = pcall(EncounterTimeline.GetSettingValue, EncounterTimeline, setting)
+    v = ok and tonumber(v) or nil
+    if v and v > 0 then return v * 0.01 end
+end
+
+local function enc_sync_size(group)
+    local S = Enum.EditModeEncounterEventsSetting
+    if not (EncounterTimeline and EncounterTimeline.GetSettingValue and S) then return end
+    local overall = enc_read_setting(S.OverallSize) or 1
+    local icon    = enc_read_setting(S.IconSize) or 1
+    local width   = enc_read_setting(S.BarWidth) or 1
+    local n = ENC_VISIBLE
+    local h = ENC_BAR_H * math_max(1, icon)
+    -- 블리자드 바는 아이콘 왼쪽에 역할 표시 칸(34 + 간격 2, 아이콘 배율 적용)을 비워 둠 → 보이는 폭을 맞춤
+    local w = ENC_BAR_W * width - (ENC_ICON_W + 2) * icon
+    group.anchor:SetScale(overall)
+    group.anchor:SetSize(w, h * n + ENC_GAP * (n - 1))
+    for i = 1, #group.list do
+        local b = group.list[i]
+        b.icon_frame:SetScale(icon)
+        b.root:SetSize(w, h)
+    end
+end
+
+-- 남은 시간 seconds 중 def.tick.remain 초 지점 (바 왼쪽 끝 = 전체 시간)
+local function enc_place_tick(group, b, seconds)
+    local t, tk = b.tick, b.def.tick
+    if not t then return end
+    if tk.remain and tk.remain > 0 and seconds and tk.remain < seconds then
+        t:ClearAllPoints()
+        t:SetPoint("CENTER", b.bar, "LEFT", b.bar:GetWidth() * tk.remain / seconds, tk.y or 0)
+        t:Show()
+    else
+        t:Hide()
+    end
+end
+
+local function enc_hide_bar(group, b)
+    b.end_time = 0
+    b.total = 0
+    b.preview_rank = nil
+    b.fade:Stop()
+    b.root:Hide()
+    enc_relayout(group)
+end
+
+local function enc_show_bar(group, b)
+    if not b.root:IsShown() then
+        enc_sync_size(group)
+        b.root:Show()
+        enc_relayout(group)
+    end
+end
+
+-- 타이머 바 갱신 (활성 타이머가 있는 동안만 OnUpdate)
+local function enc_on_update(driver)
+    local group = driver.group
+    local now = GetTime()
+    local active = false
+    for i = 1, #group.list do
+        local b = group.list[i]
+        if b.end_time > 0 then
+            local remain = b.end_time - now
+            if remain <= 0 then
+                enc_hide_bar(group, b)
+            else
+                active = true
+                -- 표시 값이 바뀔 때만 갱신 (1초 미만은 0.1초 단위, 음수 키로 구분)
+                local shown = remain < 1 and -math_floor(remain * 10 + 0.5) or math_floor(remain + 0.5)
+                if shown ~= b.shown then
+                    b.shown = shown
+                    if remain < 1 then
+                        b.text:SetFormattedText("%.1f", remain)
+                    else
+                        b.text:SetFormattedText("%d", shown)
+                    end
+                end
+            end
+        end
+    end
+    if not active then driver:SetScript("OnUpdate", nil) end
+end
+
+local function enc_fade_finished(self)
+    self:GetParent():SetAlpha(1)
+end
+
+-- 바 모양(아이콘 + 마스크 + 테두리 + 바 + 배경 + 스파크 + 글자)을 root 안에 그려 b 에 담는다
+local function enc_skin(b, root, color)
+    local icon_frame = CreateFrame("Frame", nil, root)
+    icon_frame:SetSize(ENC_ICON_W, ENC_ICON_W)
+    icon_frame:SetPoint("LEFT", root, "LEFT", 0, 0)
+    b.icon_frame = icon_frame
+    b.icon = icon_frame:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints(icon_frame)
+    local mask = icon_frame:CreateMaskTexture()
+    mask:SetAtlas("UI-HUD-CoolDownManager-Mask")
+    mask:SetPoint("TOPLEFT", icon_frame, "TOPLEFT", 0, -1)
+    mask:SetPoint("BOTTOMRIGHT", icon_frame, "BOTTOMRIGHT", 0, 0)
+    b.icon:AddMaskTexture(mask)
+    local border = icon_frame:CreateTexture(nil, "OVERLAY")
+    border:SetAtlas("UI-HUD-CoolDownManager-IconOverlay")
+    border:SetPoint("TOPLEFT", icon_frame, "TOPLEFT", -7, 6)
+    border:SetPoint("BOTTOMRIGHT", icon_frame, "BOTTOMRIGHT", 7, -7)
+
+    local bar = CreateFrame("StatusBar", nil, root)
+    bar:SetHeight(26)
+    bar:SetPoint("LEFT", icon_frame, "RIGHT", 4, 0)
+    bar:SetPoint("RIGHT", root, "RIGHT", -4, 0)
+    bar:SetStatusBarTexture("UI-HUD-CoolDownManager-Bar")
+    if color then bar:SetStatusBarColor(color.r, color.g, color.b) end
+    b.bar = bar
+
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAtlas("UI-HUD-CoolDownManager-Bar-BG")
+    bg:SetHeight(36)
+    bg:SetPoint("LEFT", bar, "LEFT", -2, -2)
+    bg:SetPoint("RIGHT", bar, "RIGHT", 6, -2)
+
+    b.spark = bar:CreateTexture(nil, "OVERLAY")
+    b.spark:SetAtlas("UI-HUD-CoolDownManager-Bar-Pip", true)
+    b.spark:SetBlendMode("ADD")
+    b.spark:SetPoint("CENTER", bar:GetStatusBarTexture(), "RIGHT", 0, 0)
+
+    b.text = bar:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    b.text:SetPoint("RIGHT", bar, "RIGHT", -5, 0)
+    b.text:SetJustifyH("LEFT")
+    b.name = bar:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    b.name:SetPoint("TOP")
+    b.name:SetPoint("BOTTOM")
+    b.name:SetPoint("LEFT", bar, "LEFT", 5, 0)
+    b.name:SetPoint("RIGHT", b.text, "LEFT", -10, 0)
+    b.name:SetJustifyH("LEFT")
+    b.name:SetJustifyV("MIDDLE")
+    b.name:SetWordWrap(false)
+end
+
+local function enc_build_bar(group, def)
+    local b = { def = def, end_time = 0, total = 0 }
+
+    local root = CreateFrame("Frame", nil, group.anchor)
+    root:SetSize(ENC_BAR_W, ENC_BAR_H)
+    root:SetFrameStrata("LOW") -- LEM 선택 하이라이트가 바 위로 보이도록
+    root:EnableMouse(false)
+    root:Hide()
+    b.root = root
+
+    enc_skin(b, root, def.color)
+    b.name:SetText(def.name or "")
+    if def.tick then
+        b.tick = b.bar:CreateTexture(nil, "OVERLAY", nil, 7)
+        b.tick:SetAtlas(def.tick.atlas, true)
+        if def.tick.height then b.tick:SetHeight(def.tick.height) end
+        b.tick:Hide()
+    end
+
+    -- 등장: 0.3초 알파 페이드인 (블리자드 showAnimationDuration)
+    b.fade = root:CreateAnimationGroup()
+    local a = b.fade:CreateAnimation("Alpha")
+    a:SetFromAlpha(0)
+    a:SetToAlpha(1)
+    a:SetDuration(0.3)
+    a:SetSmoothing("IN")
+    b.fade:SetScript("OnFinished", enc_fade_finished)
+    return b
+end
+
+local function enc_build_group(group)
+    local info = group.info
+    local LEM = LibStub("LibEditMode")
+    local dp = info.default
+    local sv = dodoDB.editMode and dodoDB.editMode[info.key]
+    local pt = (sv and sv.point) and sv or dp
+
+    local anchor = CreateFrame("Frame", "dodoEditMode" .. info.key, UIParent)
+    anchor:SetSize(ENC_BAR_W, ENC_BAR_H)
+    anchor:SetPoint(pt.point, UIParent, pt.relativePoint or pt.point, pt.xOfs or 0, pt.yOfs or 0)
+    group.anchor = anchor
+    group.driver = CreateFrame("Frame")
+    group.driver.group = group
+
+    LEM:AddFrame(anchor, function(_, _, p, x, y)
+        dodoDB.editMode = dodoDB.editMode or {}
+        dodoDB.editMode[info.key] = { point = p, relativeTo = "UIParent", relativePoint = p, xOfs = x, yOfs = y }
+    end, { point = pt.point, x = pt.xOfs or 0, y = pt.yOfs or 0 }, info.label)
+    LEM:RegisterCallback("enter", function() group.preview(true) end)
+    LEM:RegisterCallback("exit", function() group.preview(false) end)
+end
+
+-- 핸들(기능 하나)의 바를 묶음에 생성. 핸들마다 id 공간이 따로라 겹치지 않음
+local function enc_build_handle(handle)
+    local group, spec = handle.group, handle.spec
+    if not group.anchor then enc_build_group(group) end
+    for i = 1, #spec.bars do
+        local def = spec.bars[i]
+        local b = enc_build_bar(group, def)
+        b.seq = #group.list + 1
+        group.list[b.seq] = b
+        handle.order[i] = def.id
+        handle.bars[def.id] = b
+    end
+    enc_sync_size(group)
+    if spec.on_build then spec.on_build(handle) end
+    enc_relayout(group)
+    if LibStub("LibEditMode"):IsInEditMode() then group.preview(true) end
+end
+
+-- 현재 블리자드 설정을 적용한 바 하나의 크기 (폭, 높이, 아이콘 배율)
+function EncounterBarMixin:GetBarSize()
+    if not self.group.anchor then return end
+    enc_sync_size(self.group)
+    local b = self.bars[self.order[1]]
+    return b.root:GetWidth(), b.root:GetHeight(), b.icon_frame:GetScale()
+end
+
+-- 칸의 이름 / 아이콘(파일 ID) / 색을 바꿈 (내용이 그때그때 다른 바용)
+function EncounterBarMixin:SetInfo(id, name, icon, color)
+    local b = self.bars[id]
+    if not b then return end
+    b.def.fallback_icon = icon
+    b.name:SetText(name or "")
+    if color then b.bar:SetStatusBarColor(color.r, color.g, color.b) end
+end
+
+-- 타이머 바: 남은 시간이 줄어드는 바 (seconds 생략 시 def.dur)
+-- total 을 주면 그 길이 중 seconds 가 남은 상태로 시작 (이미 떠 있으면 페이드 없이 갱신)
+function EncounterBarMixin:Start(id, seconds, total)
+    local b = self.bars[id]
+    if not b then return end
+    seconds = tonumber(seconds) or b.def.dur
+    if not seconds or seconds <= 0 then return end
+    b.preview_rank = nil
+    local refresh = total ~= nil and b.root:IsShown()
+    total = math_max(tonumber(total) or seconds, seconds)
+    b.root:SetAlpha(1)
+    enc_show_bar(self.group, b)
+    local dur = b.dur or C_DurationUtil.CreateDuration() -- 바마다 하나를 재사용
+    b.dur = dur
+    b.shown = nil
+    dur:SetTimeFromStart(GetTime() - (total - seconds), total)
+    b.end_time = GetTime() + seconds
+    b.bar:SetTimerDuration(dur, Enum.StatusBarInterpolation.Immediate, Enum.StatusBarTimerDirection.RemainingTime)
+    enc_set_icon(b)
+    enc_relayout(self.group) -- 남은 시간이 바뀌었으니 순서 갱신
+    enc_place_tick(self.group, b, total)
+    b.fade:Stop()
+    if not refresh then b.fade:Play() end
+    self.group.driver:SetScript("OnUpdate", enc_on_update)
+end
+
+-- 카운트 바: n/total 로 채워짐 (값이 바뀔 때 부드럽게 이동)
+function EncounterBarMixin:SetCount(id, count, total)
+    local b = self.bars[id]
+    if not b then return end
+    count = tonumber(count) or 0
+    total = tonumber(total) or b.total
+    if total <= 0 then enc_hide_bar(self.group, b) return end
+    local fresh = (not b.root:IsShown()) or total ~= b.total
+    b.total = total
+    b.end_time = 0
+    b.preview_rank = nil
+    b.bar:SetMinMaxValues(0, total)
+    if fresh then
+        b.bar:SetValue(count, Enum.StatusBarInterpolation.Immediate)
+    else
+        b.bar:SetValue(count, Enum.StatusBarInterpolation.ExponentialEaseOut)
+    end
+    b.text:SetFormattedText("%d/%d", count, total)
+    enc_set_icon(b)
+    if not b.root:IsShown() then
+        b.root:SetAlpha(1)
+        enc_show_bar(self.group, b)
+        b.fade:Stop()
+        b.fade:Play()
+    end
+end
+
+-- id 생략 시 이 핸들의 바만 숨김
+function EncounterBarMixin:Hide(id)
+    if not self.group.anchor then return end
+    if id then
+        local b = self.bars[id]
+        if b then enc_hide_bar(self.group, b) end
+    else
+        for i = 1, #self.order do enc_hide_bar(self.group, self.bars[self.order[i]]) end
+    end
+end
+
+local function enc_preview_bar(group, b)
+    b.end_time = 0
+    b.fade:Stop()
+    b.bar:SetMinMaxValues(0, 1)
+    b.bar:SetValue(b.def.preview_value or 0.6)
+    enc_set_icon(b)
+    if b.def.preview_name then b.name:SetText(b.def.preview_name) end
+    b.text:SetText(b.def.preview_text or "")
+    b.preview_rank = b.def.preview_rank
+    enc_place_tick(group, b, b.def.dur)
+    b.root:SetAlpha(1)
+    b.root:Show()
+end
+
+-- 편집모드 미리보기: def.preview 인 바만
+local function enc_preview(group, on)
+    if not group.anchor then return end
+    if not on then
+        for i = 1, #group.list do enc_hide_bar(group, group.list[i]) end
+        return
+    end
+    enc_sync_size(group)
+    group.driver:SetScript("OnUpdate", nil)
+    for i = 1, #group.handles do
+        local handle = group.handles[i]
+        for j = 1, #handle.order do
+            local b = handle.bars[handle.order[j]]
+            if b.def.preview then enc_preview_bar(group, b) end
+        end
+    end
+    enc_relayout(group)
+end
+
+local enc_events = CreateFrame("Frame")
+
+local function enc_on_login(self)
+    for i = 1, #enc_pending do enc_build_handle(enc_pending[i]) end
+    enc_pending = {}
+    self:UnregisterEvent("PLAYER_LOGIN")
+end
+enc_events:SetScript("OnEvent", enc_on_login)
+
+-- 바 모양만 필요할 때 (오라 버튼 등 외부에서 만든 프레임): { icon_frame, icon, bar, spark, name, text }
+function dodo.UI:EncounterBarSkin(root, color)
+    local b = {}
+    enc_skin(b, root, color)
+    return b
+end
+
+---@param spec table
+function dodo.UI:EncounterBar(spec)
+    local info = spec.group
+    local group = enc_groups[info.key]
+    if not group then
+        group = { info = info, list = {}, handles = {} }
+        group.preview = function(on) enc_preview(group, on) end
+        enc_groups[info.key] = group
+    end
+    local handle = setmetatable({ spec = spec, group = group, bars = {}, order = {} }, { __index = EncounterBarMixin })
+    group.handles[#group.handles + 1] = handle
+    if IsLoggedIn() then
+        enc_build_handle(handle)
+    else
+        enc_pending[#enc_pending + 1] = handle
+        enc_events:RegisterEvent("PLAYER_LOGIN")
+    end
+    return handle
 end
