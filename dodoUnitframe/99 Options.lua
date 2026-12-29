@@ -246,8 +246,9 @@ dodo.RegisterOption("유닛프레임", function(category)
 	-- FT캐스팅바 (대상/주시대상 탭에서만 표시)
 	local tfcastbar_init = dodo.UI:SettingsCheckbox(category, "enableUnitCastBar", "주시/대상 시전 막대",
 		"주시 또는 대상이 시전 시, 별도의 시전 막대를 표시합니다.",
-		true, function(val)
+		false, function(val)
 			if dodoDB then dodoDB.enableUnitCastBar = val end
+			if dodo.UnitframeApplyFTCastbar then dodo.UnitframeApplyFTCastbar() end
 			dodo.UnitframeRefreshPreview()
 		end)
 	if tfcastbar_init and castbar_init and tfcastbar_init.SetParentInitializer then

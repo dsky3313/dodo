@@ -37,8 +37,10 @@ local wipe                  = wipe
 -- 상태
 -- ==============================
 local unit_frame_map         = {}
-local unit_containers        = {}
+local unit_containers        = {} -- [unit] = 표시 중인 container
+local frame_containers       = {} -- [frame] = 만들어 둔 container (재사용)
 local pending_rebuild        = false
+local is_rebuild_scheduled   = false
 local current_spec_watchlist = {}
 local has_active_watchlist   = false
 local spec_retry_count       = 0
@@ -86,17 +88,33 @@ local function create_container(frame)
 	local unit = frame.unit
 	if not unit then return end
 
-	destroy_container(unit)
+	if not is_unit_enabled(unit) or not has_active_watchlist then destroy_container(unit); return end
 
-	if not is_unit_enabled(unit) or not has_active_watchlist then return end
+	local display_unit = frame.displayedUnit or unit
+	local cached = frame_containers[frame]
+	if cached and cached.dodoWatchlist ~= current_spec_watchlist then cached = nil end
+	-- 바뀐 게 없으면 그대로 사용
+	if cached and unit_containers[unit] == cached and cached:GetUnit() == display_unit then return end
+
+	destroy_container(unit)
 	if InCombatLockdown() then pending_rebuild = true; return end
+
+	-- 프레임은 삭제되지 않으므로 새로 만들지 않고 유닛만 바꿔 재사용
+	if cached then
+		cached:SetUnit(display_unit)
+		cached:Show()
+		cached:SetEnabled(true)
+		unit_containers[unit] = cached
+		return
+	end
 
 	local healthTexture = get_health_texture(frame)
 	if not healthTexture then return end
 
 	local container = CreateFrame("AuraContainer", nil, frame, "CustomAuraContainerTemplate")
 	container:SetAllPoints(frame)
-	container:SetUnit(frame.displayedUnit or unit)
+	container:SetUnit(display_unit)
+	container.dodoWatchlist = current_spec_watchlist
 
 	for spellId, cfg in pairs(current_spec_watchlist) do
 		local color = cfg.active
@@ -116,20 +134,30 @@ local function create_container(frame)
 
 	container:SetEnabled(true)
 	unit_containers[unit] = container
+	frame_containers[frame] = container
 end
 
 local function rebuild_all_containers()
 	if InCombatLockdown() then pending_rebuild = true; return end
 	pending_rebuild = false
 
-	for _, container in pairs(unit_containers) do
-		container:SetEnabled(false)
-		container:Hide()
+	if not has_active_watchlist then
+		for unit in pairs(unit_containers) do destroy_container(unit) end
+		return
 	end
-	wipe(unit_containers)
-
-	if not has_active_watchlist then return end
 	for _, frame in pairs(unit_frame_map) do create_container(frame) end
+end
+
+-- 연달아 온 이벤트는 한 번으로 묶음
+local function run_scheduled_rebuild()
+	is_rebuild_scheduled = false
+	rebuild_all_containers()
+end
+
+local function schedule_rebuild()
+	if is_rebuild_scheduled then return end
+	is_rebuild_scheduled = true
+	C_Timer.After(0.2, run_scheduled_rebuild)
 end
 
 -- ==============================
@@ -166,7 +194,8 @@ local function on_frame_unit_updated(frame)
 	local new_unit = frame.unit
 
 	if old_unit and old_unit ~= new_unit then
-		destroy_container(old_unit)
+		-- 다른 프레임이 이미 가져간 유닛이면 건드리지 않음
+		if unit_containers[old_unit] == frame_containers[frame] then destroy_container(old_unit) end
 		if unit_frame_map[old_unit] == frame then unit_frame_map[old_unit] = nil end
 		frame.dodoAurasHealthColorUnit = nil
 	end
@@ -204,9 +233,9 @@ local function on_event(self, event, arg1)
 		end
 		wipe(unit_containers)
 		-- unit_frame_map 유지: SetUnit이 재발동 안 할 수 있음
-		C_Timer.After(0.2, rebuild_all_containers)
+		schedule_rebuild()
 	else -- GROUP_ROSTER_UPDATE
-		C_Timer.After(0.2, rebuild_all_containers)
+		schedule_rebuild()
 	end
 end
 

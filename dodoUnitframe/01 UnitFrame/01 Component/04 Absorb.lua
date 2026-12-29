@@ -34,7 +34,7 @@ local function is_absorb_enabled(unit)
 end
 
 local function on_absorb_changed(s, event, u)
-	if u == s.unit then s.Health:ForceUpdate() end
+	if u == s.__unit and is_absorb_enabled(s.Health.__absorbUnitKey) then s.Health:ForceUpdate() end
 end
 
 -- ==============================

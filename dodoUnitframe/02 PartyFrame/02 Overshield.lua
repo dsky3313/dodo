@@ -58,7 +58,10 @@ local function update_overshield(frame)
 		bar:SetReverseFill(true)
 		bar:SetStatusBarTexture([[Interface\RaidFrame\Shield-Fill]])
 		bar:SetStatusBarColor(1, 1, 1, 0.6)
-		bar:SetFrameLevel(healthBar:GetFrameLevel() + 1)
+		-- 위협 수준 테두리(aggroHighlight, ARTWORK 0)보다 아래에 표시
+		bar:SetUsingParentLevel(true)
+		bar:GetStatusBarTexture():SetDrawLayer("BORDER", 7)
+		glow:SetDrawLayer("ARTWORK", -1)
 		healthBar.dodoOvershield = bar
 	end
 

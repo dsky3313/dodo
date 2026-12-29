@@ -16,6 +16,7 @@ local C_StringUtil    = C_StringUtil
 local C_Timer         = C_Timer
 local CreateFrame     = CreateFrame
 local Enum            = Enum
+local ipairs          = ipairs
 local issecretvalue   = issecretvalue or function() return false end
 local NineSliceUtil   = NineSliceUtil
 local select          = select
@@ -83,15 +84,15 @@ end
 -- ==============================
 local function show_cast(unit)
     local name, _, texture, _, _, _, _, not_interruptible, spellID = UnitCastingInfo(unit)
-    local is_ch = false
+    local is_ch, is_empowered = false, false
     if type(name) == "nil" then
-        name, _, texture, _, _, _, not_interruptible, spellID = UnitChannelInfo(unit)
+        name, _, texture, _, _, _, not_interruptible, spellID, is_empowered = UnitChannelInfo(unit)
         is_ch = true
     end
     if type(name) == "nil" then return false end
 
     bar_is_channel = is_ch
-    if is_ch then bar_cast_type = "channel" end
+    bar_cast_type = is_empowered and "empower" or is_ch and "channel" or "cast"
 
     -- oUF 방식: target/focus는 startMS/endMS 불신뢰 → DurationObject + SetTimerDuration
     local dur, dir
@@ -153,7 +154,7 @@ end
 local function update()
     if not bar then return end
     if is_edit_mode then return end
-    if dodoDB.enableUnitCastBar == false then
+    if not dodoDB.enableUnitCastBar then
         cast_active = false; bar:Hide(); active_unit = nil; return
     end
 
@@ -282,7 +283,7 @@ local function register_lem()
         bar.spell_text:SetText("주시/대상 시전 막대")
         bar.time_text:SetText("2.5")
         if bar.target_text then bar.target_text:Hide() end
-        bar:Show()
+        bar:SetShown(dodoDB.enableUnitCastBar)
     end)
     LEM:RegisterCallback("exit", function()
         is_edit_mode = false
@@ -303,7 +304,7 @@ local function register_lem()
         bar.spell_text:SetText("주시/대상 시전 막대")
         bar.time_text:SetText("2.5")
         if bar.target_text then bar.target_text:Hide() end
-        bar:Show()
+        bar:SetShown(dodoDB.enableUnitCastBar)
     end
 end
 
@@ -312,12 +313,45 @@ end
 -- ==============================
 local evt = CreateFrame("Frame")
 
+local CAST_EVENTS = {
+    "UNIT_SPELLCAST_START",
+    "UNIT_SPELLCAST_CHANNEL_START",
+    "UNIT_SPELLCAST_EMPOWER_START",
+    "UNIT_SPELLCAST_DELAYED",
+    "UNIT_SPELLCAST_CHANNEL_UPDATE",
+    "UNIT_SPELLCAST_EMPOWER_UPDATE",
+    "UNIT_SPELLCAST_STOP",
+    "UNIT_SPELLCAST_FAILED",
+    "UNIT_SPELLCAST_CHANNEL_STOP",
+    "UNIT_SPELLCAST_EMPOWER_STOP",
+    "UNIT_SPELLCAST_INTERRUPTED",
+    "UNIT_SPELLCAST_INTERRUPTIBLE",
+    "UNIT_SPELLCAST_NOT_INTERRUPTIBLE",
+}
+
+-- 켜져 있을 때만 이벤트 등록 (로그인 시, 설정 변경 시 호출)
+local function apply_state()
+    if dodoDB.enableUnitCastBar then
+        evt:RegisterEvent("PLAYER_TARGET_CHANGED")
+        evt:RegisterEvent("PLAYER_FOCUS_CHANGED")
+        for _, event in ipairs(CAST_EVENTS) do evt:RegisterUnitEvent(event, "target", "focus") end
+    else
+        evt:UnregisterAllEvents()
+    end
+    if is_edit_mode then
+        bar:SetShown(dodoDB.enableUnitCastBar)
+    else
+        update()
+    end
+end
+dodo.UnitframeApplyFTCastbar = apply_state
+
 evt:SetScript("OnEvent", function(_, event, unit)
     if event == "PLAYER_LOGIN" then
-        if dodoDB.enableUnitCastBar == nil then dodoDB.enableUnitCastBar = true end
+        if dodoDB.enableUnitCastBar == nil then dodoDB.enableUnitCastBar = false end
         build()
         register_lem()
-        update()
+        apply_state()
         return
     end
 
@@ -326,16 +360,9 @@ evt:SetScript("OnEvent", function(_, event, unit)
     end
 
     -- 이하 unit 이벤트 — target / focus 만 수신
-    if event == "UNIT_SPELLCAST_START" then
-        bar_cast_type = "cast"
-        if unit == "target" and UnitExists("focus") then return end
-        show_cast(unit)
-    elseif event == "UNIT_SPELLCAST_CHANNEL_START" then
-        bar_cast_type = "channel"
-        if unit == "target" and UnitExists("focus") then return end
-        show_cast(unit)
-    elseif event == "UNIT_SPELLCAST_EMPOWER_START" then
-        bar_cast_type = "empower"
+    if event == "UNIT_SPELLCAST_START"
+    or event == "UNIT_SPELLCAST_CHANNEL_START"
+    or event == "UNIT_SPELLCAST_EMPOWER_START" then
         if unit == "target" and UnitExists("focus") then return end
         show_cast(unit)
 
@@ -416,18 +443,3 @@ evt:SetScript("OnEvent", function(_, event, unit)
 end)
 
 evt:RegisterEvent("PLAYER_LOGIN")
-evt:RegisterEvent("PLAYER_TARGET_CHANGED")
-evt:RegisterEvent("PLAYER_FOCUS_CHANGED")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_START",             "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START",     "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_EMPOWER_START",     "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_DELAYED",           "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_UPDATE",    "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_EMPOWER_UPDATE",    "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_STOP",              "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_FAILED",            "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP",      "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_EMPOWER_STOP",      "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED",       "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTIBLE",     "target", "focus")
-evt:RegisterUnitEvent("UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "target", "focus")
