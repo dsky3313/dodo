@@ -207,11 +207,11 @@ dodoAB3ControllerMixin = {}
 
 function dodoAB3ControllerMixin:OnLoad()
     dodoAB3ControllerMixin.controller = self
-    self:RegisterEvent('PLAYER_LOGIN')
 end
 
+-- 모듈을 다시 켤 때도 호출됨 (이벤트 재등록)
 function dodoAB3ControllerMixin:initialize()
-    self.overlayPool = CreateFramePool('Frame', nil, 'InterruptOverlayTemplate')
+    self.overlayPool = self.overlayPool or CreateFramePool('Frame', nil, 'InterruptOverlayTemplate')
     FrameUtil.RegisterFrameForEvents(self, IntEvents)
     for _, event in ipairs(IntUnitEvents) do
         self:RegisterUnitEvent(event, 'focus', 'target')
@@ -281,11 +281,7 @@ function dodoAB3ControllerMixin:update()
 end
 
 function dodoAB3ControllerMixin:on_event(event, ...)
-    if event == 'PLAYER_LOGIN' then
-        self:initialize()
-        self:create_overlays()
-        self:update()
-    elseif event == 'ACTIONBAR_SLOT_CHANGED' then
+    if event == 'ACTIONBAR_SLOT_CHANGED' then
         local actionID = ...
         if self:is_relevant_action_id(actionID) then
             self:create_overlays()
@@ -304,12 +300,16 @@ dodoAB3ControllerMixin.OnEvent = dodoAB3ControllerMixin.on_event
 dodo.DisableInterruptController = function()
     if dodoAB3ControllerMixin.controller then
         dodoAB3ControllerMixin.controller:UnregisterAllEvents()
-        dodoAB3ControllerMixin.controller:refresh_overlays(false)
+        -- 풀을 비워야 꺼진 뒤 OnCooldownDone 훅이 오버레이를 다시 띄우지 않음
+        local pool = dodoAB3ControllerMixin.controller.overlayPool
+        if pool then pool:ReleaseAll() end
     end
 end
 
+-- 로그인 시(01 Core.lua)와 설정 변경 시 호출
 dodo.ActionbarApplyInterrupt = function()
     if dodoAB3ControllerMixin.controller then
+        dodoAB3ControllerMixin.controller:initialize()
         dodoAB3ControllerMixin.controller:create_overlays()
         dodoAB3ControllerMixin.controller:update()
     end

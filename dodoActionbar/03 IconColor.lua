@@ -138,8 +138,10 @@ local function update_range_state(btn)
 end
 dodo.ActionbarUpdateRangeState = update_range_state
 
-local function update_cooldown_state(btn)
+-- info/charges: ActionButton_ApplyCooldown 훅이 넘겨준 값 (없으면 직접 조회)
+local function update_cooldown_state(btn, info, charges)
     if not btn.action then return end
+    if dodoDB and dodoDB.enableActionbar == false then return end
 
     local barName = dodo.get_bar_name_by_button(btn)
     if not barName or not is_bar_color_enabled(barName) then
@@ -148,16 +150,22 @@ local function update_cooldown_state(btn)
         return
     end
 
-    local info = C_ActionBar.GetActionCooldown(btn.action)
-    local dur = C_ActionBar.GetActionCooldownDuration(btn.action)
+    if not info then
+        info = C_ActionBar.GetActionCooldown(btn.action)
+        charges = C_ActionBar.GetActionCharges(btn.action)
+    end
     -- local _, dbgSpellID = GetActionInfo(btn.action) -- 임시 디버그
     -- if dbgSpellID == 845 then
     --     print(GetTime(), btn.action, info and info.isActive, info and info.isOnGCD, info and info.duration)
     -- end
     -- 충전 기술은 충전 남아있어도 재충전 주기가 전체 길이로 잡혀서 기존 isOnGCD 판정 유지
-    local charges = C_ActionBar.GetActionCharges(btn.action)
     local maxCharges = charges and charges.maxCharges
     local isCharge = maxCharges and not issecretvalue(maxCharges) and maxCharges > 1
+    -- 쿨다운이 돌고 있을 때만 조회 (/use 장비칸 매크로는 조회가 느림)
+    local dur
+    if isCharge or (info and info.isActive) then
+        dur = C_ActionBar.GetActionCooldownDuration(btn.action)
+    end
     if not isCharge and dur and dur.EvaluateTotalDuration then
         btn.__cdVal = (info and info.isActive) and dur or nil
         btn.__cdUseTotal = true
@@ -186,7 +194,10 @@ dodo.ActionbarApplyColor = function()
         if btns then
             if is_bar_color_enabled(barInfo.name) then
                 for _, btn in ipairs(btns) do
-                    if btn:IsVisible() then update_state(btn) end
+                    if btn:IsVisible() then
+                        update_cooldown_state(btn) -- 꺼져 있던 동안의 쿨다운 상태 갱신
+                        update_state(btn)
+                    end
                 end
             else
                 for _, btn in ipairs(btns) do

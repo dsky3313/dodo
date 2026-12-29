@@ -68,6 +68,7 @@ local ipairs = ipairs
 local issecretvalue = issecretvalue
 local Item = Item
 local math_abs = math.abs
+local next = next
 local pairs = pairs
 local rawget = rawget
 local type = type
@@ -78,6 +79,23 @@ local custom_cdmspell_map = dodo.customCDMSpellMap
 
 -- 현재 표시 중인 overlay만 추적 (poll 최적화)
 local active_cdm_overlays = {}
+local start_cdm_ticker -- 아래에서 정의 (poll_cdm_timer_overlays 다음)
+
+-- CDM 아이콘별 연결된 overlay 목록: [item] = { [overlay] = true }
+local item_overlays = {}
+local EMPTY = {}
+
+-- overlay.viewerItem은 반드시 이 함수로 변경 (목록과 동기화)
+local function set_viewer_item(overlay, item)
+    local old = overlay.viewerItem
+    if old == item then return end
+    if old then item_overlays[old][overlay] = nil end
+    if item then
+        item_overlays[item] = item_overlays[item] or {}
+        item_overlays[item][overlay] = true
+    end
+    overlay.viewerItem = item
+end
 
 -- ==============================
 -- 스펙별 CDM 매핑
@@ -178,6 +196,7 @@ function CDMOverlayMixin:StartCustomCDM(spellID, duration, startTime)
     self.customCDMEndTime = startTime + duration
 
     active_cdm_overlays[self] = true
+    start_cdm_ticker()
     self.InnerGlow:Show()
     self.Cooldown:SetCooldown(startTime, duration)
     self.Cooldown:Show()
@@ -201,7 +220,7 @@ function CDMOverlayMixin:StopCustomCDM()
             tostring(self.customCDMSpellID)))
     end
     active_cdm_overlays[self] = nil
-    self.viewerItem = nil
+    set_viewer_item(self, nil)
     self.customCDMSpellID = nil
     self.customCDMEndTime = nil
     self.Cooldown:Clear()
@@ -271,6 +290,7 @@ function CDMOverlayMixin:Update()
         self.Cooldown:Hide() -- 쿨다운은 SetCooldownFromDurationObject/SetCooldown 후킹에서 채워짐
 
         active_cdm_overlays[self] = true
+        start_cdm_ticker()
         self.InnerGlow:Show()
         self:Show()
         if enableCDMADebug then
@@ -378,7 +398,8 @@ local function update_cdm_from_item(item)
             print(string.format("[CDM] 장신구 equipSlot=%d isActive=%s", targetSlot, tostring(item.isActive)))
         end
         for btn in pairs(dodo.registeredButtons) do
-            local action = btn.action or btn:GetAttribute("action")
+            -- 오버레이가 있는(CDM 켠 바) 버튼만 조회
+            local action = btn.cdmOverlay and (btn.action or btn:GetAttribute("action"))
             if action then
                 local actionType, actionID = GetActionInfo(action)
                 local matches = false
@@ -391,11 +412,11 @@ local function update_cdm_from_item(item)
                         if slots and slots[targetSlot] then matches = true end
                     end
                 end
-                if matches and btn.cdmOverlay then
+                if matches then
                     if enableCDMADebug then
                         print(string.format("[CDM]  매칭 btn=%s", btn:GetName() or "?"))
                     end
-                    btn.cdmOverlay.viewerItem = item.isActive and item or nil
+                    set_viewer_item(btn.cdmOverlay, item.isActive and item or nil)
                     btn.cdmOverlay:Update()
                 end
             end
@@ -431,7 +452,7 @@ local function update_cdm_from_item(item)
             for _, btn in ipairs(buttons) do
                 if btn.cdmOverlay then
                     local hasAuraData = rawget(item, "auraDataUnit") ~= nil and rawget(item, "auraInstanceID") ~= nil
-                    btn.cdmOverlay.viewerItem = hasAuraData and item or nil
+                    set_viewer_item(btn.cdmOverlay, hasAuraData and item or nil)
                     btn.cdmOverlay:Update()
                 end
             end
@@ -441,6 +462,7 @@ end
 
 -- 아이콘형 CDM 카운트다운 텍스트 폴링 (secret 값은 SetCooldown 불가 → GetCountdownFontString 우회)
 -- active_cdm_overlays만 순회 — registeredButtons 전체 순회 대비 96→실제 활성 수로 감소
+local cdm_ticker = nil
 local function poll_cdm_timer_overlays()
     for overlay in pairs(active_cdm_overlays) do
         local item = overlay.viewerItem
@@ -471,31 +493,38 @@ local function poll_cdm_timer_overlays()
             end
         end
     end
+    -- 표시 중인 오버레이가 없으면 정지 (다시 켜질 때 start_cdm_ticker가 재시작)
+    if not next(active_cdm_overlays) and cdm_ticker then
+        cdm_ticker:Cancel()
+        cdm_ticker = nil
+    end
+end
+
+start_cdm_ticker = function()
+    if not cdm_ticker then
+        cdm_ticker = C_Timer.NewTicker(0.1, poll_cdm_timer_overlays)
+    end
 end
 
 local function mirror_count_to_overlays(item, val)
-    for btn in pairs(dodo.registeredButtons) do
-        if btn.cdmOverlay and btn.cdmOverlay.viewerItem == item then
-            if val ~= nil and (issecretvalue(val) or (val ~= "" and val ~= "0")) then
-                btn.cdmOverlay.Count:SetText(val)
-                btn.cdmOverlay.Count:Show()
-            else
-                btn.cdmOverlay.Count:Hide()
-            end
+    for overlay in pairs(item_overlays[item] or EMPTY) do
+        if val ~= nil and (issecretvalue(val) or (val ~= "" and val ~= "0")) then
+            overlay.Count:SetText(val)
+            overlay.Count:Show()
+        else
+            overlay.Count:Hide()
         end
     end
 end
 
 local function mirror_cooldown_to_overlays(item, durObj, useAuraDisplayTime)
-    for btn in pairs(dodo.registeredButtons) do
-        if btn.cdmOverlay and btn.cdmOverlay.viewerItem == item then
-            if durObj then
-                btn.cdmOverlay.Cooldown:SetCooldownFromDurationObject(durObj, useAuraDisplayTime)
-                btn.cdmOverlay.Cooldown:Show()
-                customize_cooldown_text(btn.cdmOverlay.Cooldown)
-            else
-                btn.cdmOverlay.Cooldown:Hide()
-            end
+    for overlay in pairs(item_overlays[item] or EMPTY) do
+        if durObj then
+            overlay.Cooldown:SetCooldownFromDurationObject(durObj, useAuraDisplayTime)
+            overlay.Cooldown:Show()
+            customize_cooldown_text(overlay.Cooldown)
+        else
+            overlay.Cooldown:Hide()
         end
     end
 end
@@ -503,15 +532,13 @@ end
 local function mirror_setcooldown_to_overlays(item, start, dur, modRate)
     -- secret 값은 tainted 코드에서 SetCooldown에 전달 불가 → 타이머 표시 포기
     if issecretvalue(start) or issecretvalue(dur) then return end
-    for btn in pairs(dodo.registeredButtons) do
-        if btn.cdmOverlay and btn.cdmOverlay.viewerItem == item then
-            if start and start > 0 and dur and dur > 0 then
-                btn.cdmOverlay.Cooldown:SetCooldown(start, dur, modRate)
-                btn.cdmOverlay.Cooldown:Show()
-                customize_cooldown_text(btn.cdmOverlay.Cooldown)
-            else
-                btn.cdmOverlay.Cooldown:Hide()
-            end
+    for overlay in pairs(item_overlays[item] or EMPTY) do
+        if start and start > 0 and dur and dur > 0 then
+            overlay.Cooldown:SetCooldown(start, dur, modRate)
+            overlay.Cooldown:Show()
+            customize_cooldown_text(overlay.Cooldown)
+        else
+            overlay.Cooldown:Hide()
         end
     end
 end
@@ -718,7 +745,6 @@ dodo.ActionbarInitCDM = function()
         for _, item in ipairs(UtilityCooldownViewer:GetItemFrames())   do hook_viewer_item(item) end
     end
     C_Timer.After(0.5, on_login_delay)
-    C_Timer.NewTicker(0.1, poll_cdm_timer_overlays)
 end
 
 dodo.ActionbarApplyCDM = function()

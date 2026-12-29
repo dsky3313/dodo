@@ -81,8 +81,6 @@ end
 local f = CreateFrame("Frame")
 dodo.ActionbarMainFrame = f
 
-local CDM_GROUPS = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBar7Button" }
-
 local function update_visual()
     local isEnabled = (dodoDB and dodoDB.enableActionbar ~= false)
     if isEnabled then
@@ -116,14 +114,9 @@ local function update_visual()
         if dodo.ActionbarApplyText then dodo.ActionbarApplyText() end
         if dodo.ActionbarApplyPadding then dodo.ActionbarApplyPadding() end
 
-        for _, group in ipairs(CDM_GROUPS) do
-            for i = 1, 12 do
-                local btn = _G[group .. i]
-                if btn then
-                    if btn.cdmOverlay then btn.cdmOverlay:StopCustomCDM() end
-                    if btn.potionOverlay then btn.potionOverlay:Update(false) end
-                end
-            end
+        for btn in pairs(registeredButtons) do
+            if btn.cdmOverlay then btn.cdmOverlay:StopCustomCDM() end
+            if btn.potionOverlay then btn.potionOverlay:Update(false) end
         end
     end
 end
@@ -179,14 +172,19 @@ f:SetScript("OnEvent", function(self, event, ...)
             for btn in pairs(pendingCooldownButtons) do
                 pendingCooldownButtons[btn] = nil
                 if btn:IsVisible() and dodo.ActionbarUpdateCooldownState then
-                    dodo.ActionbarUpdateCooldownState(btn)
+                    dodo.ActionbarUpdateCooldownState(btn, btn.__cdInfo, btn.__chargeInfo)
                 end
             end
         end
 
-        hooksecurefunc("ActionButton_ApplyCooldown", function(cd)
+        hooksecurefunc("ActionButton_ApplyCooldown", function(cd, cooldownInfo, _, chargeInfo)
             local btn = cd:GetParent()
             if not (btn and registeredButtons[btn]) then return end
+            if dodoDB.enableActionbar == false then return end
+            if not dodo.ActionbarIsBarColorEnabled(dodo.get_bar_name_by_button(btn)) then return end
+            -- 블리자드가 이미 조회한 값 재사용
+            btn.__cdInfo = cooldownInfo
+            btn.__chargeInfo = chargeInfo
             if not next(pendingCooldownButtons) then
                 C_Timer.After(0, process_pending_cooldowns)
             end
@@ -215,7 +213,8 @@ f:SetScript("OnEvent", function(self, event, ...)
 
     elseif event == "ACTIONBAR_SLOT_CHANGED" then
         local slot = ...
-        if not slot or slot <= 72 then
+        -- 1~72: 단축바 1~5, 145~180: 단축바 6~8 (바별 활성 여부는 각 기능에서 필터)
+        if not slot or slot <= 72 or (slot >= 145 and slot <= 180) then
             if dodo.BuildSpecialButtonCache then dodo.BuildSpecialButtonCache() end
             if dodo.ActionbarInvalidatePotionButtonCache then dodo.ActionbarInvalidatePotionButtonCache() end
             if dodo.TriggerBagUpdate then dodo.TriggerBagUpdate() end
