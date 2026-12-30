@@ -35,6 +35,8 @@ local Interrupts = {
 
 local IntEvents = {
     'ACTIONBAR_SLOT_CHANGED',
+    'ACTIONBAR_PAGE_CHANGED',
+    'UPDATE_BONUS_ACTIONBAR',
     'PLAYER_TARGET_CHANGED',
     'PLAYER_FOCUS_CHANGED',
 }
@@ -154,6 +156,7 @@ function InterruptOverlayMixin:StartTimer(duration)
     self.duration = duration
     self.timerElapsed = 0.1
     self._inColorZone = nil
+    self.TimerReady:SetTextColor(1, 1, 1)
     self.TimerReady:Show()
     self.TimerCooldown:Show()
     self:SetScript('OnUpdate', self.OnUpdate)
@@ -280,12 +283,26 @@ function dodoAB3ControllerMixin:update()
     self:refresh_overlays(false)
 end
 
+-- 페이지/변신 바 변경: 버튼의 action이 바뀐 다음 프레임에 재배치
+local is_page_pending = false
+local function on_page_changed()
+    is_page_pending = false
+    if dodoDB.enableActionbar == false then return end
+    dodoAB3ControllerMixin.controller:create_overlays()
+    dodoAB3ControllerMixin.controller:update()
+end
+
 function dodoAB3ControllerMixin:on_event(event, ...)
     if event == 'ACTIONBAR_SLOT_CHANGED' then
         local actionID = ...
         if self:is_relevant_action_id(actionID) then
             self:create_overlays()
             self:update()
+        end
+    elseif event == 'ACTIONBAR_PAGE_CHANGED' or event == 'UPDATE_BONUS_ACTIONBAR' then
+        if not is_page_pending then
+            is_page_pending = true
+            C_Timer.After(0, on_page_changed)
         end
     elseif event == 'PLAYER_TARGET_CHANGED' or event == 'PLAYER_FOCUS_CHANGED' then
         watched_unit = UnitExists('focus') and 'focus' or 'target'

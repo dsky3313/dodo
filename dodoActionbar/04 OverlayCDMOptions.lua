@@ -10,6 +10,10 @@ local dodo = _G.dodo
 local pending_link_skill_id = nil
 local pending_page_refresh   = nil
 
+local function get_edit_box(dialog)
+    return dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
+end
+
 StaticPopupDialogs["DODO_CDM_LINK_BUFF"] = {
     text         = "연결할 버프 주문 ID를 입력하세요.",
     button1      = "확인",
@@ -17,11 +21,12 @@ StaticPopupDialogs["DODO_CDM_LINK_BUFF"] = {
     hasEditBox   = true,
     maxLetters   = 12,
     OnShow = function(self)
-        self.editBox:SetText("")
-        self.editBox:SetFocus()
+        local edit_box = get_edit_box(self)
+        edit_box:SetText("")
+        edit_box:SetFocus()
     end,
     OnAccept = function(self)
-        local buffID = tonumber(self.editBox:GetText())
+        local buffID = tonumber(get_edit_box(self):GetText())
         if buffID and buffID > 0 and pending_link_skill_id then
             if dodo.setCDMMapping then dodo.setCDMMapping(buffID, pending_link_skill_id) end
             if dodo.BuildSpecialButtonCache then dodo.BuildSpecialButtonCache() end

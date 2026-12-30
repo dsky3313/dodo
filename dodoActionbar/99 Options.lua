@@ -276,7 +276,8 @@ dodo.RegisterOption("행동 단축바", function(category)
                 local key = PADDING_DB_KEYS[bar]
                 if not key or not dodoDB then return PADDING_DEFAULTS and PADDING_DEFAULTS[bar] or false end
                 local v = dodoDB[key]
-                return v == nil and (PADDING_DEFAULTS and PADDING_DEFAULTS[bar] or false or v)
+                if v == nil then return PADDING_DEFAULTS and PADDING_DEFAULTS[bar] or false end
+                return v
             end,
             function(val)
                 local bar = get_selected_bar()
@@ -298,7 +299,8 @@ dodo.RegisterOption("행동 단축바", function(category)
                 local key = PADDING_VAL_KEYS and PADDING_VAL_KEYS[bar]
                 if not key or not dodoDB then return PADDING_VAL_DEF and PADDING_VAL_DEF[bar] or 0 end
                 local v = dodoDB[key]
-                return v == nil and (PADDING_VAL_DEF and PADDING_VAL_DEF[bar] or 0 or v)
+                if v == nil then return PADDING_VAL_DEF and PADDING_VAL_DEF[bar] or 0 end
+                return v
             end,
             function(val)
                 local bar = get_selected_bar()

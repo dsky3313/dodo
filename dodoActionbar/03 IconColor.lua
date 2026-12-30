@@ -61,6 +61,20 @@ end
 dodo.ActionbarInvalidateColorCache = function() bar_color_cache = {} end
 dodo.ActionbarIsBarColorEnabled = is_bar_color_enabled
 
+-- 색상 기능을 끌 때 블리자드 기본 색으로 한 번 되돌림 (ActionButton.lua UpdateUsable과 같은 값)
+local function restore_icon_color(btn)
+    if not btn.icon or not btn.action then return end
+    btn.icon:SetDesaturation(0)
+    local isUsable, notEnoughMana = C_ActionBar.IsUsableAction(btn.action)
+    if isUsable then
+        btn.icon:SetVertexColor(1, 1, 1)
+    elseif notEnoughMana then
+        btn.icon:SetVertexColor(0.5, 0.5, 1)
+    else
+        btn.icon:SetVertexColor(0.4, 0.4, 0.4)
+    end
+end
+
 local function update_icon_color(btn)
     if not btn.icon then return end
 
@@ -68,11 +82,7 @@ local function update_icon_color(btn)
     if not isEnabled then return end
 
     local barName = dodo.get_bar_name_by_button(btn)
-    if not barName or not is_bar_color_enabled(barName) then
-        btn.icon:SetVertexColor(1, 1, 1)
-        btn.icon:SetDesaturation(0)
-        return
-    end
+    if not barName or not is_bar_color_enabled(barName) then return end -- 꺼진 바는 블리자드 색 유지
 
     local r, g, b, desat = 1, 1, 1, 0
     if btn.__isOutOfRange then
@@ -105,10 +115,6 @@ local function update_state(btn)
     if not btn.action then return end
     local isEnabled = (dodoDB and dodoDB.enableActionbar ~= false)
     if not isEnabled then
-        if btn.icon then
-            btn.icon:SetVertexColor(1, 1, 1)
-            btn.icon:SetDesaturation(0)
-        end
         if dodo.ActionbarUpdateButtonText then dodo.ActionbarUpdateButtonText(btn) end
         return
     end
@@ -181,10 +187,7 @@ dodo.ActionbarApplyColor = function()
     local isEnabled = (dodoDB and dodoDB.enableActionbar ~= false)
     if not isEnabled then
         for btn in pairs(registeredButtons) do
-            if btn.icon then
-                btn.icon:SetVertexColor(1, 1, 1)
-                btn.icon:SetDesaturation(0)
-            end
+            restore_icon_color(btn)
         end
         return
     end
@@ -201,7 +204,7 @@ dodo.ActionbarApplyColor = function()
                 end
             else
                 for _, btn in ipairs(btns) do
-                    update_icon_color(btn)
+                    restore_icon_color(btn)
                 end
             end
         end

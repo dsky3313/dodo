@@ -41,6 +41,8 @@ local function on_cooldown_done(cooldown)
     local btn = cooldown:GetParent()
     btn.__cdVal = nil
     if dodo.ActionbarUpdateIconColor then dodo.ActionbarUpdateIconColor(btn) end
+    -- 물약 쿨이 끝난 순간에는 가방 이벤트가 없으므로 직접 갱신
+    if btn.__isPotion and dodo.TriggerBagUpdate then dodo.TriggerBagUpdate() end
 end
 
 function dodo.get_bar_name_by_button(btn)

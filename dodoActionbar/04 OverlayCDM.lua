@@ -582,6 +582,28 @@ local function hook_viewer_item(item)
     update_cdm_from_item(item)
 end
 
+local function update_active_items(viewer)
+    if not viewer or not viewer.GetItemFrames then return end
+    for _, item in ipairs(viewer:GetItemFrames()) do
+        if item.isActive then update_cdm_from_item(item) end
+    end
+end
+
+-- 버튼 구성이 바뀐 뒤 현재 버프를 다시 연결 (버프 아이콘이 우선이라 마지막에 처리)
+local function refresh_overlay_links()
+    for btn in pairs(dodo.registeredButtons) do
+        if btn.cdmOverlay then set_viewer_item(btn.cdmOverlay, nil) end
+    end
+    update_active_items(EssentialCooldownViewer)
+    update_active_items(UtilityCooldownViewer)
+    update_active_items(BuffBarCooldownViewer)
+    update_active_items(BuffIconCooldownViewer)
+    for btn in pairs(dodo.registeredButtons) do
+        local overlay = btn.cdmOverlay
+        if overlay and not overlay.viewerItem and not overlay.customCDMSpellID then overlay:StopCustomCDM() end
+    end
+end
+
 local is_cache_pending = false
 local function do_build_special_button_cache()
     is_cache_pending = false
@@ -607,6 +629,7 @@ local function do_build_special_button_cache()
     end
     scan_trinket_macros()
     build_button_cache()
+    refresh_overlay_links()
 end
 
 local function build_special_button_cache()
