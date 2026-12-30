@@ -67,6 +67,9 @@ local function on_event(self, event, arg1)
 
     elseif event == "PLAYER_ENTERING_WORLD" then
         if container then return end  -- 이미 생성됨
+        self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+        -- 모듈이 꺼져 있으면 dodo 프레임이 숨겨지므로 토템 창을 옮기지 않음
+        if dodoDB.enableUnitframeModule == false then return end
 
         container = CreateFrame("Frame", "dodoTotemContainer", dodo.PlayerFrame)
         container:SetSize(37, 37)
@@ -75,8 +78,6 @@ local function on_event(self, event, arg1)
         container:Hide()
 
         build_bar()
-
-        self:UnregisterEvent("PLAYER_ENTERING_WORLD")
     end
 end
 

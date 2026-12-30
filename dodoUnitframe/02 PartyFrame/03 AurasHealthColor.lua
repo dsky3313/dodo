@@ -148,6 +148,8 @@ local function rebuild_all_containers()
 	for _, frame in pairs(unit_frame_map) do create_container(frame) end
 end
 
+dodo.UnitframeUpdateHealthColor = rebuild_all_containers -- 설정 변경 시 호출
+
 -- 연달아 온 이벤트는 한 번으로 묶음
 local function run_scheduled_rebuild()
 	is_rebuild_scheduled = false

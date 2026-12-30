@@ -70,10 +70,14 @@ end
 oUF.Tags.Events['perhp:decimal'] = 'UNIT_HEALTH UNIT_MAXHEALTH'
 
 oUF.Tags.Methods['dodopower'] = function(unit)
-	local max = UnitPowerMax(unit)
+	-- 막대가 마나를 표시 중이면 숫자도 마나로 맞춤
+	local display_type
+	if unit == 'player' then display_type = dodo.UnitframePlayerDisplayPower() end
+	local max = UnitPowerMax(unit, display_type)
 	if not max then return '' end
 
 	local powerType, powerToken = UnitPowerType(unit)
+	if display_type then powerType, powerToken = display_type, 'MANA' end
 	local isMana = (powerType == 0 or powerToken == "MANA")
 
 	if issecretvalue(max) then
@@ -82,14 +86,14 @@ oUF.Tags.Methods['dodopower'] = function(unit)
 			if not pct then return '' end
 			return string_format('%.0f', pct)
 		else
-			local cur = UnitPower(unit)
+			local cur = UnitPower(unit, display_type)
 			return issecretvalue(cur) and cur or tostring(cur)
 		end
 	end
 
 	if max == 0 then return '' end
 
-	local cur = UnitPower(unit)
+	local cur = UnitPower(unit, display_type)
 	if isMana then
 		if issecretvalue(cur) then
 			local pct = UnitPowerPercent(unit, powerType, false, CurveConstants and CurveConstants.ScaleTo100)
@@ -413,7 +417,15 @@ local function set_frames_edit_mode(alpha, mouseEnabled)
 	end
 end
 
+-- 전투 중에 편집모드를 닫으면 마우스 복구를 전투 종료까지 미룸
+local restore_frame = CreateFrame("Frame")
+restore_frame:SetScript("OnEvent", function(self)
+	self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+	set_frames_edit_mode(1, true)
+end)
+
 local function on_edit_mode_enter()
+	restore_frame:UnregisterEvent("PLAYER_REGEN_ENABLED")
 	if dodoDB and dodoDB.enableUnitframeModule ~= false then
 		set_frames_edit_mode(EDIT_MODE_ALPHA, false)
 	end
@@ -422,6 +434,7 @@ end
 local function on_edit_mode_exit()
 	if dodoDB and dodoDB.enableUnitframeModule ~= false then
 		set_frames_edit_mode(1, true)
+		if InCombatLockdown() then restore_frame:RegisterEvent("PLAYER_REGEN_ENABLED") end
 	end
 end
 

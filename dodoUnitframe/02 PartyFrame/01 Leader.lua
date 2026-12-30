@@ -242,6 +242,8 @@ local function update_all()
 	end
 end
 
+dodo.UnitframeUpdatePartyLeader = update_all -- 설정 변경 시 호출
+
 -- ==============================
 -- 초기화 및 이벤트 등록
 -- ==============================

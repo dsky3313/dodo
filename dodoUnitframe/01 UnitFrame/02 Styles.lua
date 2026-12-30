@@ -62,6 +62,17 @@ dodo.UnitframeStyles['boss'] = function(self, unit)
 	self.uHeight = 30
 end
 
+-- 전투 중에 미리보기를 끄면 유닛 감시 복구를 전투 종료까지 미룸
+local boss_restore_frame = CreateFrame('Frame')
+boss_restore_frame:SetScript('OnEvent', function(self)
+	self:UnregisterEvent('PLAYER_REGEN_ENABLED')
+	if dodo.IsBossDebug or dodoDB.enableUnitframeModule == false then return end
+	for i = 1, 5 do
+		local bossFrame = _G['dodoBossFrame' .. i]
+		if bossFrame then RegisterUnitWatch(bossFrame) end
+	end
+end)
+
 function dodo.ToggleBossDebug(forceState)
 	if dodoDB.enableUnitframeModule == false then return end
 	if forceState ~= nil then
@@ -85,6 +96,8 @@ function dodo.ToggleBossDebug(forceState)
 				bossFrame.__unit = 'boss' .. i
 				if not InCombatLockdown() then
 					RegisterUnitWatch(bossFrame)
+				else
+					boss_restore_frame:RegisterEvent('PLAYER_REGEN_ENABLED')
 				end
 			end
 		end

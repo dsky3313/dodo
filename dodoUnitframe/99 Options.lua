@@ -151,6 +151,17 @@ local function apply_absorb(unit)
     if f and f.Health then f.Health:ForceUpdate() end
 end
 
+-- 블리자드 기본 프레임은 한 번 끄면 재로드해야 완전히 복원됨
+StaticPopupDialogs["DODO_UNITFRAME_RELOAD"] = {
+    text = "유닛프레임 모듈 설정을 완전히 적용하려면 UI를 재로드해야 합니다. 지금 재로드하시겠습니까?",
+    button1 = "재로드",
+    button2 = "나중에",
+    OnAccept = function() ReloadUI() end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
+
 -- ==============================
 -- /dd 설정 등록
 -- ==============================
@@ -164,13 +175,23 @@ dodo.RegisterOption("유닛프레임", function(category)
 		end
 	end
 
-	-- 마스터 토글
+	-- 마스터 토글 (탭 전환 때도 같은 값으로 콜백이 오므로 실제로 바뀐 때만 재로드 확인)
+	local loaded_state = not dodoDB or dodoDB.enableUnitframeModule ~= false
+	local last_state = loaded_state
 	local _, master_setting = dodo.UI:SettingsCheckbox(category, "enableUnitframeModule", "유닛프레임 모듈 활성화",
 		"유닛프레임 모듈을 활성화합니다.",
 		D.enableUnitframeModule, function(val)
 			if dodoDB then dodoDB.enableUnitframeModule = val end
 			if dodo.UpdateUnitframeModuleState then dodo.UpdateUnitframeModuleState() end
 			dodo.UnitframeRefreshPreview()
+			if val ~= last_state then
+				last_state = val
+				if val ~= loaded_state then
+					StaticPopup_Show("DODO_UNITFRAME_RELOAD")
+				else
+					StaticPopup_Hide("DODO_UNITFRAME_RELOAD")
+				end
+			end
 		end)
 
 	-- T() = 유닛탭(플레이어/대상/우두머리)에서만 보이는 항목 수집
@@ -209,6 +230,7 @@ dodo.RegisterOption("유닛프레임", function(category)
 		true, function(val)
 			if dodoDB then dodoDB.unitframePowerOnlyMana = val end
 			apply_power("player")
+			if dodo.PlayerFrame then dodo.PlayerFrame:UpdateTags() end
 		end)
 	if mana_init and power_init and mana_init.SetParentInitializer then
 		mana_init:SetParentInitializer(power_init)
@@ -328,8 +350,6 @@ dodo.RegisterOption("유닛프레임", function(category)
 	-- 휴식 표시
 	T(dodo.UI:SettingsMultiDropDown(category, "휴식 표시", {
 		{ text = "플레이어", key = "unitframeRestPlayer" },
-		{ text = "대상",     key = "unitframeRestTarget" },
-		{ text = "주시대상", key = "unitframeRestFocus"  },
 	}, function(key, selected)
 		if dodoDB then dodoDB[key] = selected end
 		if key == "unitframeRestPlayer" then toggle(dodo.PlayerFrame, 'RestingIndicator', selected) end
@@ -360,6 +380,7 @@ dodo.RegisterOption("유닛프레임", function(category)
 	"파티장 아이콘을 표시합니다.",
 	true, function(val)
 		if dodoDB then dodoDB.enablePartyframeLeader = val end
+		if dodo.UnitframeUpdatePartyLeader then dodo.UnitframeUpdatePartyLeader() end
 		dodo.UnitframeRefreshPreview()
 	end))
 
@@ -395,6 +416,7 @@ dodo.RegisterOption("유닛프레임", function(category)
 		"특정 버프를 파티원에게 시전했을 때, 해당 파티원의 체력바 색상을 변경합니다.",
 		true, function(val)
 			if dodoDB then dodoDB.usePartyframeAurasHealthColor = val end
+			if dodo.UnitframeUpdateHealthColor then dodo.UnitframeUpdateHealthColor() end
 			dodo.UnitframeRefreshPreview()
 		end)
 	P(healthcolor_init)
@@ -403,6 +425,7 @@ dodo.RegisterOption("유닛프레임", function(category)
 		"파티 프레임에 해당 기능을 활성화합니다.",
 		true, function(val)
 			if dodoDB then dodoDB.usePartyframeAurasHealthColorParty = val end
+			if dodo.UnitframeUpdateHealthColor then dodo.UnitframeUpdateHealthColor() end
 			dodo.UnitframeRefreshPreview()
 		end))
 	if party_healthcolor_init and healthcolor_init and party_healthcolor_init.SetParentInitializer then
@@ -413,6 +436,7 @@ dodo.RegisterOption("유닛프레임", function(category)
 		"공격대 프레임에 해당 기능을 활성화합니다.",
 		true, function(val)
 			if dodoDB then dodoDB.usePartyframeAurasHealthColorRaid = val end
+			if dodo.UnitframeUpdateHealthColor then dodo.UnitframeUpdateHealthColor() end
 			dodo.UnitframeRefreshPreview()
 		end))
 	if raid_healthcolor_init and healthcolor_init and raid_healthcolor_init.SetParentInitializer then

@@ -40,6 +40,18 @@ local function is_power_enabled(unit)
 	return val
 end
 
+-- 플레이어 막대가 마나를 표시하는 상황이면 0(마나) 반환 (막대와 숫자 태그가 공유)
+local _, player_class = UnitClass('player')
+function dodo.UnitframePlayerDisplayPower()
+	if dodoDB and dodoDB.unitframePowerOnlyMana == false then return nil end
+	if MANA_SECONDARY_CLASSES[player_class] and UnitPowerType('player') ~= 0 then
+		local maxMana = UnitPowerMax('player', 0)
+		if maxMana and (issecretvalue(maxMana) or maxMana > 0) then
+			return 0, 0
+		end
+	end
+end
+
 -- ==============================
 -- 자원 바 공통 빌더
 -- ==============================
@@ -80,14 +92,7 @@ function dodo.UnitframeCreatePower(self, unit)
 		local is_mana_class = MANA_SECONDARY_CLASSES[classFile] or false
 
 		self.Power.GetDisplayPower = function(element, u)
-			if dodoDB and dodoDB.unitframePowerOnlyMana == false then return nil end
-			if is_mana_class and UnitPowerType('player') ~= 0 then
-				local maxMana = UnitPowerMax('player', 0)
-				local isMaxManaSecret = issecretvalue and issecretvalue(maxMana)
-				if maxMana and (isMaxManaSecret or maxMana > 0) then
-					return 0, 0
-				end
-			end
+			return dodo.UnitframePlayerDisplayPower()
 		end
 
 		self.Power.PostUpdate = function(element, u, cur, min, max)
