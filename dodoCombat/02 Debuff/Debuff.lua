@@ -16,7 +16,6 @@ local configs = {
     size           = 56,
     sizerate       = 1,
     max_debuffs    = 6,
-    max_private    = 6,
     gap            = 2,
     cool_fontsize  = 18,
     count_fontsize = 18,
@@ -25,12 +24,6 @@ local configs = {
     dispel_size    = 20,
     dispel_x       = 1,
     dispel_y       = 1,
-}
-
-local Options_Default = {
-    Version = 1,
-    xpoint  = 350,
-    ypoint  = 0,
 }
 
 local excluded_spell_ids = {
@@ -56,23 +49,20 @@ local PREVIEW_BORDER_COLORS = {
     Bleed   = {1.00, 0.29, 0.17},
 }
 
-local CopyTable           = CopyTable
 local CreateFrame         = CreateFrame
 local GetTime             = GetTime
-local UnitAffectingCombat = UnitAffectingCombat
 local math_max            = math.max
 local next                = next
 local ipairs              = ipairs
 
 local is_preview_active   = false
-local bsetupprivate       = false
 local debuff_container
 local debuff_anchor
 local debuff_buttons      = {}
 local debuff_preview_frames
 local anchor_frame        = nil
+local default_pos         = { point = "CENTER", x = 0, y = 0 } -- 편집 모드 위치 초기화용 (load_position에서 갱신)
 local main_frame          = CreateFrame("Frame", nil, UIParent)
-local private_frame
 
 -- ==============================
 -- dispel 컬러맵 (lazy)
@@ -86,37 +76,6 @@ local function get_dispel_color_map()
         end
     end
     return dispel_color_map
-end
-
--- ==============================
--- Private Aura Mixin
--- ==============================
-dodo_PrivateAuraAnchorMixin = {}
-
-function dodo_PrivateAuraAnchorMixin:SetUnit(unit)
-    if unit == self.unit then return end
-    self.unit = unit
-    if self.anchorID then
-        C_UnitAuras.RemovePrivateAuraAnchor(self.anchorID)
-        self.anchorID = nil
-    end
-    if unit then
-        self.anchorID = C_UnitAuras.AddPrivateAuraAnchor({
-            unitToken            = unit,
-            auraIndex            = self.auraIndex,
-            parent               = self,
-            showCountdownFrame   = true,
-            showCountdownNumbers = true,
-            isContainer          = false,
-            iconInfo = {
-                iconAnchor = { point="CENTER", relativeTo=self, relativePoint="CENTER", offsetX=0, offsetY=0 },
-                iconWidth  = self:GetWidth(),
-                iconHeight = self:GetHeight(),
-                borderScale = 2.0,
-            },
-            durationAnchor = nil,
-        })
-    end
 end
 
 -- ==============================
@@ -222,6 +181,7 @@ local function configure_button(button)
     button._dodo_dispel_icon:ClearAllPoints()
     button._dodo_dispel_icon:SetPoint("TOPRIGHT", button._dodo_dispel_icon_ov, "TOPRIGHT", configs.dispel_x, configs.dispel_y)
 
+    button:SetMouseClickEnabled(false) -- 클릭은 뒤로 통과, 툴팁만 사용
     button:SetMouseMotionEnabled(true)
 end
 
@@ -293,41 +253,10 @@ local function build_container()
 end
 
 -- ==============================
--- Private Aura 프레임 생성
--- ==============================
-local function create_private_frames(parent)
-    if parent.PrivateAuraAnchors == nil then
-        parent.PrivateAuraAnchors = {}
-    end
-    if UnitAffectingCombat("player") then return end
-
-    bsetupprivate = true
-
-    local w = configs.size
-    local h = configs.size * configs.sizerate
-
-    for idx = 1, configs.max_private do
-        local frame = CreateFrame("Frame", nil, parent, "dodo_PrivateAuraAnchorTemplate")
-        parent.PrivateAuraAnchors[idx] = frame
-        frame.auraIndex = idx
-        frame:SetSize(w - 8, h - 8)
-        frame:ClearAllPoints()
-        frame:SetFrameStrata("LOW")
-        frame:SetFrameLevel(500)
-        if idx == 1 then
-            frame:SetPoint("LEFT", parent, "LEFT", 0, 0)
-        else
-            frame:SetPoint("LEFT", parent.PrivateAuraAnchors[idx - 1], "RIGHT", configs.gap, 0)
-        end
-        frame:SetUnit("player")
-    end
-end
-
--- ==============================
 -- 미리보기 (Edit Mode용)
 -- ==============================
 local function show_preview_data()
-    if not (EditModeManagerFrame and EditModeManagerFrame:IsShown()) then return end
+    if not dodo.CombatIsEnabled("useDebuff") then return end
     is_preview_active = true
     if debuff_container then
         debuff_container:SetEnabled(false)
@@ -347,6 +276,12 @@ local function show_preview_data()
             frame.cooldown:SetDrawSwipe(true)
             frame.cooldown:SetHideCountdownNumbers(false)
             frame.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            -- 실제 아이콘과 같게 테두리 안쪽 4px
+            frame.icon:ClearAllPoints()
+            frame.icon:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -4)
+            frame.icon:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
+            frame.cooldown:ClearAllPoints()
+            frame.cooldown:SetAllPoints(frame.icon)
             local ov = CreateFrame("Frame", nil, frame)
             ov:SetAllPoints(frame)
             ov:SetFrameLevel(frame:GetFrameLevel() + 2)
@@ -357,6 +292,7 @@ local function show_preview_data()
             frame.count:SetDrawLayer("OVERLAY")
             frame.count:SetFont(STANDARD_TEXT_FONT, configs.count_fontsize, "OUTLINE")
             frame.count:SetTextColor(1, 1, 0)
+            frame.count:SetPoint("BOTTOMRIGHT", frame.icon, "BOTTOMRIGHT", configs.count_x, configs.count_y)
             for _, name in ipairs(DISPEL_TYPE_NAMES) do
                 local di = frame["dispel" .. name]
                 if di then
@@ -414,66 +350,12 @@ local function show_preview_data()
     for i = configs.max_debuffs + 1, 6 do
         if debuff_preview_frames[i] then debuff_preview_frames[i]:Hide() end
     end
-
-    if private_frame and private_frame.PrivateAuraAnchors then
-        for i = 1, configs.max_private do
-            local frame = private_frame.PrivateAuraAnchors[i]
-            local data  = i == 1 and { icon=136209, duration=12 } or nil
-            if frame then
-                if data then
-                    if not frame.previewIcon then
-                        frame.previewIcon = frame:CreateTexture(nil, "BACKGROUND")
-                        frame.previewIcon:SetAllPoints(true)
-                        frame.previewIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-                    end
-                    frame.previewIcon:SetTexture(data.icon)
-                    frame.previewIcon:Show()
-                    if not frame.previewBorder then
-                        frame.previewBorder = frame:CreateTexture(nil, "ARTWORK")
-                        frame.previewBorder:SetTexture("Interface\\Addons\\dodo\\Media\\Texture\\AuraBorder.tga")
-                        frame.previewBorder:SetAllPoints(true)
-                    end
-                    frame.previewBorder:SetVertexColor(1, 0.5, 0)
-                    frame.previewBorder:Show()
-                    if not frame.previewCooldown then
-                        frame.previewCooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate")
-                        frame.previewCooldown:SetAllPoints(true)
-                        frame.previewCooldown:SetReverse(true)
-                        frame.previewCooldown:SetDrawEdge(false)
-                        frame.previewCooldown:SetHideCountdownNumbers(false)
-                    end
-                    frame.previewCooldown:SetCooldown(GetTime(), data.duration)
-                    frame.previewCooldown:Show()
-                else
-                    if frame.previewIcon     then frame.previewIcon:Hide() end
-                    if frame.previewBorder   then frame.previewBorder:Hide() end
-                    if frame.previewCooldown then
-                        frame.previewCooldown:Clear()
-                        frame.previewCooldown:Hide()
-                    end
-                end
-            end
-        end
-    end
 end
 
 local function hide_preview_data()
     is_preview_active = false
     if debuff_preview_frames then
         for _, f in ipairs(debuff_preview_frames) do f:Hide() end
-    end
-    if private_frame and private_frame.PrivateAuraAnchors then
-        for i = 1, configs.max_private do
-            local frame = private_frame.PrivateAuraAnchors[i]
-            if frame then
-                if frame.previewIcon     then frame.previewIcon:Hide() end
-                if frame.previewBorder   then frame.previewBorder:Hide() end
-                if frame.previewCooldown then
-                    frame.previewCooldown:Clear()
-                    frame.previewCooldown:Hide()
-                end
-            end
-        end
     end
     local is_enabled = dodo.CombatIsEnabled("useDebuff")
     if debuff_container then
@@ -484,35 +366,17 @@ local function hide_preview_data()
 end
 
 -- ==============================
--- 위치 저장 / 복원
+-- 위치 적용
 -- ==============================
-local function save_position()
-    if not dodoDB then return end
-    local x, y   = main_frame:GetCenter()
-    local scale  = main_frame:GetEffectiveScale()
-    local ux, uy = UIParent:GetCenter()
-    local us     = UIParent:GetEffectiveScale()
-    local px     = (x * scale - ux * us) / us
-    local py     = (y * scale - uy * us) / us
-    dodoDB.Debuff        = dodoDB.Debuff or {}
-    dodoDB.Debuff.xpoint = px
-    dodoDB.Debuff.ypoint = py
-    dodoDB.debuffX       = px
-    dodoDB.debuffY       = py
-end
-
 local function load_position()
-    if not main_frame then return end
+    if not anchor_frame then return end
+    local slot_w   = configs.size + configs.gap
+    local offset_x = slot_w * configs.max_debuffs / 2
     main_frame:ClearAllPoints()
-    if anchor_frame then
-        local slot_w   = configs.size + configs.gap
-        local offset_x = slot_w * (configs.max_debuffs - 1) / 2
-        main_frame:SetPoint("CENTER", anchor_frame, "CENTER", offset_x, 0)
-    else
-        local tx = dodoDB.debuffX or (dodoDB.Debuff and dodoDB.Debuff.xpoint) or dodo.COMBAT_DEFAULTS.debuffX
-        local ty = dodoDB.debuffY or (dodoDB.Debuff and dodoDB.Debuff.ypoint) or dodo.COMBAT_DEFAULTS.debuffY
-        main_frame:SetPoint("CENTER", UIParent, "CENTER", tx, ty)
-    end
+    main_frame:SetPoint("CENTER", anchor_frame, "CENTER", offset_x, 0)
+
+    default_pos.x = dodo.COMBAT_DEFAULTS.debuffAnchorX - offset_x
+    default_pos.y = dodo.COMBAT_DEFAULTS.debuffAnchorY
 end
 
 -- ==============================
@@ -529,25 +393,9 @@ local function update_debuff_option()
     local w  = configs.size
     local h  = configs.size * configs.sizerate
     local dw = (w + configs.gap) * configs.max_debuffs
-    local pw = (w + configs.gap) * configs.max_private
-
-    if private_frame then
-        private_frame:SetSize(pw, h)
-        if private_frame.PrivateAuraAnchors then
-            for idx, frame in ipairs(private_frame.PrivateAuraAnchors) do
-                frame:SetSize(w - 8, h - 8)
-                frame:ClearAllPoints()
-                if idx == 1 then
-                    frame:SetPoint("LEFT", private_frame, "LEFT", 0, 0)
-                else
-                    frame:SetPoint("LEFT", private_frame.PrivateAuraAnchors[idx - 1], "RIGHT", configs.gap, 0)
-                end
-            end
-        end
-    end
 
     if anchor_frame then
-        anchor_frame:SetSize(dw + (w + configs.gap) + configs.gap * 2, h)
+        anchor_frame:SetSize(dw, h)
     end
 
     local is_enabled = dodo.CombatIsEnabled("useDebuff")
@@ -556,46 +404,16 @@ local function update_debuff_option()
         for button in pairs(debuff_buttons) do
             configure_button(button)
         end
-        if private_frame and private_frame.PrivateAuraAnchors then
-            for _, frame in ipairs(private_frame.PrivateAuraAnchors) do
-                frame:SetUnit("player")
-            end
-        end
-        main_frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-        main_frame:RegisterEvent("PLAYER_REGEN_ENABLED")
-        main_frame:RegisterEvent("PLAYER_REGEN_DISABLED")
-        main_frame:RegisterEvent("PLAYER_LOGOUT")
     else
         if debuff_container then
             debuff_container:SetEnabled(false)
             debuff_container:Hide()
         end
         if debuff_anchor then debuff_anchor:Hide() end
-        if private_frame and private_frame.PrivateAuraAnchors then
-            for _, frame in ipairs(private_frame.PrivateAuraAnchors) do
-                frame:SetUnit(nil)
-            end
-        end
-        main_frame:UnregisterAllEvents()
     end
 
-    if is_preview_active then show_preview_data() end
-end
-
--- ==============================
--- 이벤트 핸들러
--- ==============================
-local function on_event(self, event)
-    if event == "PLAYER_ENTERING_WORLD" then
-        if not bsetupprivate then
-            create_private_frames(private_frame)
-        end
-    elseif event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then
-        if not bsetupprivate then
-            create_private_frames(private_frame)
-        end
-    elseif event == "PLAYER_LOGOUT" then
-        save_position()
+    if is_preview_active then
+        if is_enabled then show_preview_data() else hide_preview_data() end
     end
 end
 
@@ -603,10 +421,6 @@ end
 -- 초기화
 -- ==============================
 local function init_frames()
-    if dodoDB.Debuff == nil or dodoDB.Debuff.Version ~= Options_Default.Version then
-        dodoDB.Debuff = CopyTable(Options_Default)
-    end
-
     configs.size        = dodoDB.debuffSize or dodo.COMBAT_DEFAULTS.debuffSize
     configs.max_debuffs = dodoDB.debuffMax  or dodo.COMBAT_DEFAULTS.debuffMax
 
@@ -617,28 +431,14 @@ local function init_frames()
 
     local w  = configs.size
     local h  = configs.size * configs.sizerate
-    local pw = (w + configs.gap) * configs.max_private
-
-    private_frame = CreateFrame("Frame", nil, main_frame)
-    private_frame:SetSize(pw, h)
-    private_frame:SetPoint("LEFT", main_frame, "CENTER", configs.gap, 0)
-    private_frame:Show()
-    create_private_frames(private_frame)
-    dodo.private_frame = private_frame
 
     local dw          = (w + configs.gap) * configs.max_debuffs
     if anchor_frame then
-        anchor_frame:SetSize(dw + (w + configs.gap) + configs.gap * 2, h)
+        anchor_frame:SetSize(dw, h)
     end
-
-    main_frame:SetScript("OnEvent", on_event)
 
     if dodo.CombatIsEnabled("useDebuff") then
         build_container()
-        main_frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-        main_frame:RegisterEvent("PLAYER_REGEN_ENABLED")
-        main_frame:RegisterEvent("PLAYER_REGEN_DISABLED")
-        main_frame:RegisterEvent("PLAYER_LOGOUT")
     end
 end
 
@@ -655,9 +455,8 @@ local function on_login_event(self)
     LEM:AddFrame(anchor_frame, function(f, l, p, x, y)
         dodoDB.editMode = dodoDB.editMode or {}
         dodoDB.editMode["Debuff"] = { point=p, relativeTo="UIParent", relativePoint=p, xOfs=x, yOfs=y }
-        if dodoDB then dodoDB.debuffX = x; dodoDB.debuffY = y end
         load_position()
-    end, { point="CENTER", x=D.debuffAnchorX - ANCHOR_W/2, y=D.debuffAnchorY }, "디버프")
+    end, default_pos, "디버프")
     LEM:AddFrameSettings(anchor_frame, {
         { kind=LEM.SettingType.Slider, name="아이콘 크기", default=dodo.COMBAT_DEFAULTS.debuffSize, minValue=30, maxValue=80, valueStep=2,
           disabled=function() return dodoDB and dodoDB.useDebuff == false end,
@@ -668,8 +467,8 @@ local function on_login_event(self)
           get=function(l) return dodoDB and dodoDB.debuffMax or dodo.COMBAT_DEFAULTS.debuffMax end,
           set=function(l,v) if dodoDB then dodoDB.debuffMax=v end; if dodo.DebuffApply then dodo.DebuffApply() end end },
     })
-    anchor_frame:HookScript("OnShow", show_preview_data)
-    anchor_frame:HookScript("OnHide", hide_preview_data)
+    LEM:RegisterCallback("enter", show_preview_data)
+    LEM:RegisterCallback("exit", hide_preview_data)
     init_frames()
 
     self:UnregisterEvent("PLAYER_LOGIN")

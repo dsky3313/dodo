@@ -20,6 +20,7 @@ Colors.Class   = Colors.Unitframe.Class
 ---@field color BuffColor 바 색상 테이블
 ---@field spellID number 추적할 주문 ID
 ---@field maxStack number 최대 중첩수
+---@field duration number 실제 남은 시간을 못 받을 때 쓰는 지속시간 (기본 20초)
 ---@field requiredSpell number 특성 필수 주문 ID
 ---@field excludedSpell number 제외할 주문 ID
 ---@field powerType number 파워 타입 ID
@@ -40,7 +41,7 @@ local bar2ClassConfig = {
         [3] = { { barMode = "ironfur",       spellID   = 192081, color = Colors.Spec.DRUID[3] } },
     },
     ["EVOKER"]      = {
-        [3] = { { barMode = "duration",      spellID = 395296, color = Colors.Spec.WARRIOR[1] } },
+        [3] = { { barMode = "duration",      spellID = 395296, duration = 10, color = Colors.Spec.WARRIOR[1] } },
     },
     ["MAGE"]        = {
         [1] = { { barMode = "power", powerType = 16, powerToken = "ARCANE_CHARGES", isTickPower = true, ticks = 4, color = Colors.Class.DEMONHUNTER } },
@@ -61,7 +62,7 @@ local bar2ClassConfig = {
         },
         [2] = {
             { barMode = "stack",             spellID   = 12950,  maxStack   = 4, requiredSpell = 12950, color = Colors.Spec.WARRIOR[2] },
-            { barMode = "duration",          spellID   = 184361, excludedSpell = 12950, color = Colors.Spec.WARRIOR[2] },
+            { barMode = "duration",          spellID   = 184361, duration = 4, excludedSpell = 12950, color = Colors.Spec.WARRIOR[2] },
         },
         [3] = { { barMode = "stack",         spellID   = 190456, maxStack   = 100, tickDuration = 12, color = Colors.Spec.WARRIOR[3] } },
     },
@@ -85,6 +86,7 @@ local UnitClass = UnitClass
 -- ==============================
 local currentSpecBuffs = {}
 local activeMode = nil
+local has_tracked_buff = false -- CDM 버프로 추적하는 항목이 있는 특성인지
 
 -- ==============================
 -- ResourceBar2 Mixin & 동작 (다형성 위임 프레임워크)
@@ -179,6 +181,7 @@ function ResourceBar2UpdaterMixin:OnLoad()
 end
 
 function ResourceBar2UpdaterMixin:UpdateFromItem(item)
+    if not has_tracked_buff then return end
     if not item or not item.cooldownID then return end
     if not self.bar2Frame or not self.bar2Frame:IsShown() then return end
 
@@ -235,7 +238,7 @@ local function toggle_bar2_events(enable)
 
     if enable then
         bar2Frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-        bar2Frame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
+        bar2Frame:RegisterUnitEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
         bar2Frame:RegisterEvent("PLAYER_TALENT_UPDATE")
         
         -- 현재 활성화된 모드 기동 보장
@@ -276,6 +279,7 @@ local function update_tracking_spec(englishClass, spec)
     end
     
     currentSpecBuffs = {}
+    has_tracked_buff = false
     for _, config in ipairs(baseConfig) do
         local ok = true
         if config.requiredSpell and not C_SpellBook.IsSpellKnown(config.requiredSpell) then
@@ -286,6 +290,8 @@ local function update_tracking_spec(englishClass, spec)
         end
         if ok then
             table.insert(currentSpecBuffs, config)
+            -- ironfur는 시전 이벤트로만 추적
+            if config.spellID and config.barMode ~= "ironfur" then has_tracked_buff = true end
         end
     end
 
@@ -361,9 +367,6 @@ local function on_load_tracking()
     Mixin(RB.bar2Frame, ResourceBar2Mixin)
     RB.bar2Frame:SetScript("OnEvent", function(self, event, ...)
         self:OnEvent(event, ...)
-        if event == "RUNE_POWER_UPDATE" and activeMode and activeMode.Update then
-            activeMode:Update(self)
-        end
     end)
 
     Mixin(updater, ResourceBar2UpdaterMixin)

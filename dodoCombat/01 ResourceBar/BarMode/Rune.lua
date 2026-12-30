@@ -18,7 +18,6 @@ local Enum = Enum
 local GetRuneCooldown = GetRuneCooldown
 local GetTime = GetTime
 local ipairs = ipairs
-local math_max = math.max
 local table = table
 local UnitAffectingCombat = UnitAffectingCombat
 
@@ -26,6 +25,7 @@ local UnitAffectingCombat = UnitAffectingCombat
 -- 기능 1: 로컬 상태 및 설정
 -- ==============================
 local runeTicker = nil
+local in_combat = false
 
 -- 죽음의 기사 룬 정렬 캐싱
 local runeDataCache = {}
@@ -86,7 +86,7 @@ local function collect_and_sort_rune_data()
 end
 
 local function get_update_interval()
-    return UnitAffectingCombat("player") and 0.1 or 0.5
+    return in_combat and 0.1 or 0.5
 end
 
 local function rune_tick()
@@ -100,8 +100,7 @@ end
 local function get_bar2_size()
     local db = dodoDB
     local width = (db and db.resourceBarWidth) or RB.barConfigs[1].width or 266
-    local height = (db and db.resourceBarHeight) or RB.barConfigs[1].height or 10
-    local height2 = math_max(height - 3, 5)
+    local height2 = (db and db.resourceBarHeight2) or dodo.COMBAT_DEFAULTS.resourceBarHeight2 or 7
     return width, height2
 end
 
@@ -111,7 +110,10 @@ end
 local Mode = {}
 
 function Mode:OnEnable(bar2Frame)
+    in_combat = UnitAffectingCombat("player")
     bar2Frame:RegisterEvent("RUNE_POWER_UPDATE")
+    bar2Frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    bar2Frame:RegisterEvent("PLAYER_REGEN_ENABLED")
     bar2Frame:UnregisterEvent("UNIT_POWER_UPDATE")
     bar2Frame:UnregisterEvent("UNIT_AURA")
     self:Update(bar2Frame)
@@ -122,6 +124,8 @@ function Mode:OnDisable(bar2Frame)
         runeTicker:Cancel()
         runeTicker = nil
     end
+    bar2Frame:UnregisterEvent("PLAYER_REGEN_DISABLED")
+    bar2Frame:UnregisterEvent("PLAYER_REGEN_ENABLED")
     if bar2Frame.runebars then
         for _, rb in ipairs(bar2Frame.runebars) do
             rb:Hide()
@@ -204,6 +208,11 @@ end
 
 function Mode:OnEvent(bar2Frame, event, ...)
     if event == "RUNE_POWER_UPDATE" then
+        self:Update(bar2Frame)
+    elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+        -- 갱신 주기 변경 (전투 0.1초 / 비전투 0.5초): Update에서 티커 재생성
+        in_combat = event == "PLAYER_REGEN_DISABLED"
+        if runeTicker then runeTicker:Cancel(); runeTicker = nil end
         self:Update(bar2Frame)
     end
 end

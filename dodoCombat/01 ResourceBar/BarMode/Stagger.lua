@@ -25,12 +25,13 @@ local UnitStagger = UnitStagger
 -- 기능 1: 로컬 상태 및 설정
 -- ==============================
 local staggerTicker = nil
+local in_combat = false
 
 -- ==============================
 -- 기능 2: 상태 업데이트
 -- ==============================
 local function get_update_interval()
-    return UnitAffectingCombat("player") and 0.1 or 0.5
+    return in_combat and 0.1 or 0.5
 end
 
 local function stagger_tick()
@@ -47,6 +48,7 @@ end
 local Mode = {}
 
 function Mode:OnEnable(bar2Frame)
+    in_combat = UnitAffectingCombat("player")
     bar2Frame:UnregisterEvent("RUNE_POWER_UPDATE")
     bar2Frame:UnregisterEvent("UNIT_POWER_UPDATE")
     bar2Frame:UnregisterEvent("UNIT_AURA")
@@ -133,10 +135,9 @@ function Mode:Update(bar2Frame)
         end
     end
 
-    local inCombat = UnitAffectingCombat("player")
     local hasStagger = isSecret or stagger > 0
     
-    if (inCombat or hasStagger) then
+    if (in_combat or hasStagger) then
         if not staggerTicker then
             staggerTicker = C_Timer.NewTicker(get_update_interval(), stagger_tick)
         end
@@ -150,6 +151,9 @@ end
 
 function Mode:OnEvent(bar2Frame, event, ...)
     if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+        -- 갱신 주기 변경 (전투 0.1초 / 비전투 0.5초): Update에서 티커 재생성
+        in_combat = event == "PLAYER_REGEN_DISABLED"
+        if staggerTicker then staggerTicker:Cancel(); staggerTicker = nil end
         self:Update(bar2Frame)
     end
 end

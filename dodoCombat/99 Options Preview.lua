@@ -12,7 +12,9 @@ dodoDB = dodoDB or {}
 local C_Spell     = C_Spell
 local CreateFrame = CreateFrame
 local GetTime     = GetTime
+local math_floor  = math.floor
 local math_max    = math.max
+local math_min    = math.min
 
 local SPELLS_BB = { 2825, 20484 }
 
@@ -33,7 +35,7 @@ local PREVIEW_FAKE = {
     { icon=136183, count=0, dispel=nil,        duration=0  },
 }
 
--- 커서 주문추적: 현재 특성 추적 목록이 없을 때 쓰는 샘플 (전사 기준)
+-- 커서 주문추적: 현재 특성에 등록된 주문이 없을 때 쓰는 샘플 (전사 기준)
 local CST_SAMPLE_SPELLS = {
     { spellID = 6552, group = "interrupt" }, -- 차단
     { spellID = 107570, group = "cc" },      -- 폭망
@@ -166,6 +168,51 @@ local function create_pt_preview_icon(parent, spellID)
     return f
 end
 
+-- 자원바 미리보기 애니메이션 (탭이 보일 때만 OnUpdate 실행)
+local RB_STEP      = 0.8 -- 자원/중첩이 바뀌는 간격 (초)
+local RB_RUNE_LOOP = 8   -- 룬 6칸이 차례로 차는 한 바퀴 (초)
+local RB_POWER_SEQ = { 75, 90, 100, 60, 30, 45, 20, 50 }
+
+local function animate_resource_preview(p, elapsed)
+    p.time = (p.time or 0) + elapsed
+    local interp = dodo.ResourceBar and dodo.ResourceBar.smoothInterp
+
+    local step = math_floor(p.time / RB_STEP)
+    local step_changed = step ~= p.step
+    p.step = step
+    if step_changed then
+        local power = RB_POWER_SEQ[step % #RB_POWER_SEQ + 1]
+        p.bar1:SetValue(power, interp)
+        p.bar1.countPower:SetText(power)
+    end
+
+    if p.mode == "rune" then
+        local t, c = p.time % RB_RUNE_LOOP, p.color2
+        for i, rb in ipairs(p.bar2_runebars) do
+            local progress = math_min(1, math_max(0, (t - (i - 1)) / 2))
+            if progress == 1 then
+                rb:SetStatusBarColor(c.r, c.g, c.b, 1)
+            else
+                rb:SetStatusBarColor(1, 1, 1, 1)
+            end
+            rb:SetValue(progress)
+        end
+    elseif p.mode == "duration" then
+        local rem = p.max2 - p.time % p.max2
+        p.bar2:SetValue(rem)
+        p.bar2.countStack:SetFormattedText("%.0f", rem)
+    elseif step_changed then
+        local count
+        if p.max2 <= 10 then
+            count = step % (p.max2 + 1)
+        else
+            count = math_floor(p.max2 * RB_POWER_SEQ[(step + 4) % #RB_POWER_SEQ + 1] / 100)
+        end
+        p.bar2:SetValue(count, interp)
+        p.bar2.countStack:SetText(count)
+    end
+end
+
 local _preview_ref   = nil
 local _tab_change_fn = nil
 
@@ -210,6 +257,7 @@ dodoCombatPreviewMixin = dodo.UI:CreatePreviewMixin({
                     rb:Hide()
                     p.bar2_runebars[i] = rb
                 end
+                p:SetScript("OnUpdate", animate_resource_preview)
             end,
             Update = function(p, ns)
                 local D   = dodo.COMBAT_DEFAULTS
@@ -240,38 +288,38 @@ dodoCombatPreviewMixin = dodo.UI:CreatePreviewMixin({
                 p.bar1:SetPoint("CENTER", ns, "CENTER", 0, h2 / 2 + 2)
                 p.bar1:SetStatusBarColor(c.r, c.g, c.b, 1)
                 p.bar1:SetMinMaxValues(0, 100)
-                p.bar1:SetValue(75)
                 p.bar1:Show()
-                if p.bar1.countPower then p.bar1.countPower:SetText("75") end
+
+                p.mode   = bar2_mode
+                p.color2 = c2
+                if bar2_mode == "duration" then
+                    p.max2 = bar2_config.duration or 20
+                elseif bar2_mode == "stagger" then
+                    p.max2 = 100
+                else
+                    p.max2 = bar2_config and (bar2_config.maxStack or bar2_config.ticks) or 5
+                end
 
                 if bar2_mode == "rune" then
                     p.bar2:Hide()
                     local runeW = (w - 5) / 6
-                    local fakeVals = { 1, 1, 1, 1, 0.7, 0.3 }
                     for i = 1, 6 do
                         local rb = p.bar2_runebars[i]
-                        local ready = (i <= 4)
                         rb:SetSize(runeW, h2)
                         rb:ClearAllPoints()
                         rb:SetPoint("LEFT", p.bar2, "LEFT", (i - 1) * (runeW + 1), 0)
                         rb:SetMinMaxValues(0, 1)
-                        if ready then
-                            rb:SetStatusBarColor(c2.r, c2.g, c2.b, 1)
-                            rb:SetValue(1)
-                        else
-                            rb:SetStatusBarColor(1, 1, 1, 1)
-                            rb:SetValue(fakeVals[i])
-                        end
                         rb:Show()
                     end
                 else
                     for _, rb in ipairs(p.bar2_runebars) do rb:Hide() end
                     p.bar2:SetStatusBarColor(c2.r, c2.g, c2.b, 1)
-                    p.bar2:SetMinMaxValues(0, 100)
-                    p.bar2:SetValue(50)
+                    p.bar2:SetMinMaxValues(0, p.max2)
                     p.bar2:Show()
-                    if p.bar2.countStack then p.bar2.countStack:SetText("3") end
                 end
+
+                p.step = nil -- 현재 값 다시 그림
+                animate_resource_preview(p, 0)
             end,
         },
         { -- 탭2: 디버프
@@ -385,8 +433,9 @@ dodoCombatPreviewMixin = dodo.UI:CreatePreviewMixin({
                 p.cursor:SetAtlas("Cursor_Point_" .. cursorPx)
                 p.cursor:SetSize(cursorSize, cursorSize)
 
-                local list = dodo.CursorSpellTrackerGetActiveSpells and dodo.CursorSpellTrackerGetActiveSpells()
-                if not list or #list == 0 then list = CST_SAMPLE_SPELLS end
+                local list, has_spells
+                if dodo.CursorSpellTrackerGetActiveSpells then list, has_spells = dodo.CursorSpellTrackerGetActiveSpells() end
+                if not has_spells then list = CST_SAMPLE_SPELLS end -- 사용자가 전부 끈 특성은 빈 화면
 
                 local size    = db.cursorSpellTrackerIconSize or D.cursorSpellTrackerIconSize
                 local step    = size + (db.cursorSpellTrackerIconGap or D.cursorSpellTrackerIconGap)
@@ -410,23 +459,14 @@ dodoCombatPreviewMixin = dodo.UI:CreatePreviewMixin({
                     f:Show()
                 end
 
-                -- 배치: 03 CursorSpellTracker relayout과 동일 (같은 열 안 CST_GROUP_ORDER 순 → 나머지)
+                -- 배치: 03 CursorSpellTracker relayout과 동일 (같은 열 안 주문 목록 순서)
                 local function place(f, entry)
                     local row = twoRows and dodo.CST_ROW_BY_GROUP[entry.group] or 1
                     f:ClearAllPoints()
                     f:SetPoint("LEFT", p.cursor, "TOPLEFT", hx + counts[row] * step, hy + (row - 1) * rowStep)
                     counts[row] = counts[row] + 1
                 end
-                local ordered = {}
-                for _, group in ipairs(dodo.CST_GROUP_ORDER) do
-                    ordered[group] = true
-                    for i, entry in ipairs(list) do
-                        if entry.group == group then place(p.icons[i], entry) end
-                    end
-                end
-                for i, entry in ipairs(list) do
-                    if not ordered[entry.group] then place(p.icons[i], entry) end
-                end
+                for i, entry in ipairs(list) do place(p.icons[i], entry) end
                 for i = #list + 1, #p.icons do
                     p.icons[i]:Hide()
                 end
@@ -811,7 +851,7 @@ local function cst_init_row(row, data, index, total, order_x)
     local name = C_Spell.GetSpellName(data.spellID) or "?"
     row.name:SetText(data.custom and (name .. " |cff888888(추가)|r") or name)
     row.spellid:SetText(data.spellID)
-    local cd_ms = C_Spell.GetSpellBaseCooldown(data.spellID)
+    local cd_ms = GetSpellBaseCooldown(data.spellID) -- C_Spell에는 없음 (전역 함수)
     row.cd:SetText(cd_ms and cd_ms > 0 and (math.floor(cd_ms / 1000 + 0.5) .. "초") or "-")
     row.group:SetText(CST_GROUP_LABEL[data.group] or "-")
 end

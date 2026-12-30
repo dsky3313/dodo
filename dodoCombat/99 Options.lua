@@ -25,10 +25,8 @@ dodo.COMBAT_DEFAULTS = {
     debuffMax               = 6,
     debuffAnchorPoint       = "RIGHT",
     debuffAnchorRelPoint    = "CENTER",
-    debuffAnchorX           = 394,
+    debuffAnchorX           = 334,
     debuffAnchorY           = -20,
-    debuffX                 = 250,
-    debuffY                 = 0,
 
     -- CursorSpellTracker
     enableCursorSpellTracker    = true,
@@ -72,8 +70,7 @@ dodo.CST_ROW_BY_GROUP = {
     dispel = 2,    -- 해제
 }
 
--- 같은 열 안 배치 순서 (앞 = 왼쪽). 여기 없는 group(미지정 포함)은 맨 뒤에 데이터 순서대로
--- 위 줄: 차단기 → 해제 / 아래 줄: 쿨기 → 군중제어
+-- 설정창 주문 추가의 카테고리 드롭다운 순서 (커서 아이콘 배치는 주문 목록 순서)
 dodo.CST_GROUP_ORDER = { "interrupt", "dispel", "cd", "cc" }
 
 -- ==============================

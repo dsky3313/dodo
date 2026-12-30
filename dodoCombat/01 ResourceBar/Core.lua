@@ -137,6 +137,9 @@ local function update_option()
 
     RB.bar2Frame:ClearAllPoints()
     RB.bar2Frame:SetPoint("TOP", RB.bar1Frame, "BOTTOM", 0, -1)
+
+    -- 크기 변경 시 구분선/룬 칸 재배치
+    if RB.bar2Frame.Update and RB.bar2Frame:IsShown() then RB.bar2Frame:Update() end
 end
 
 RB.UpdateOption = update_option

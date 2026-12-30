@@ -80,16 +80,18 @@ local function update_bar1_ticks(maxStack)
         return
     end
 
-    if bar1Frame._lastMaxStack == maxStack then
+    local barWidth = bar1Frame:GetWidth()
+    local barHeight = bar1Frame:GetHeight()
+
+    if bar1Frame._lastMaxStack == maxStack and bar1Frame._lastTickWidth == barWidth and bar1Frame._lastTickHeight == barHeight then
         for i = 1, maxStack - 1 do
             if bar1Frame.ticks[i] then bar1Frame.ticks[i]:Show() end
         end
         return
     end
     bar1Frame._lastMaxStack = maxStack
-
-    local barWidth = bar1Frame:GetWidth()
-    local barHeight = bar1Frame:GetHeight()
+    bar1Frame._lastTickWidth = barWidth
+    bar1Frame._lastTickHeight = barHeight
 
     for i = 1, maxStack - 1 do
         if not bar1Frame.ticks[i] then

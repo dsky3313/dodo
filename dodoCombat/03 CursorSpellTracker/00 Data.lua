@@ -13,7 +13,7 @@ local dodo = _G.dodo
 -- 트래킹 대상 (specID별, 확장 포인트)
 -- ==============================
 -- type: "cooldown" (쿨다운 준비알림, 차지 지원) | "aura" (버프 스택+지속시간 표시)
--- group: "interrupt" | "dispel" | "cd" | "cc" ... (99 Options.lua의 dodo.CST_ROW_BY_GROUP / CST_GROUP_ORDER 참고, 배치 열·순서 결정)
+-- group: "interrupt" | "dispel" | "cd" | "cc" ... (99 Options.lua의 dodo.CST_ROW_BY_GROUP 참고, 배치 열 결정). 배치 순서는 아래 적힌 순서
 -- enabled: false = 기본 꺼짐 (설정창 주문 목록에서 켤 수 있음), 생략 = 기본 켜짐
 dodo.CST_SPELLS_BY_SPEC = {
     -- 전사

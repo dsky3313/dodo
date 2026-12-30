@@ -48,10 +48,6 @@ local Config = {
 
 local D = dodo.COMBAT_DEFAULTS
 local ROW_BY_GROUP = dodo.CST_ROW_BY_GROUP
-local GROUP_ORDER = dodo.CST_GROUP_ORDER
-
-local ordered_group = {} -- GROUP_ORDER에 있는 group 조회용 (로드 시 1회)
-for _, group in ipairs(GROUP_ORDER) do ordered_group[group] = true end
 
 local function cfg(key)
     local v = dodoDB[key]
@@ -79,7 +75,9 @@ local cached_scale = 1
 
 local state_dirty = true     -- 재평가 필요 (이벤트/훅에서 세움)
 local layout_dirty = true    -- 아이콘 표시 구성 변경 → 재배치 필요
+local known_dirty = true     -- 배운 주문인지 재조회 필요 (SPELLS_CHANGED / 목록 변경)
 local tracker_running = false
+local tracked_ids = {}       -- 추적 주문 ID + 기본 주문 ID (쿨다운 이벤트 필터용)
 
 -- 레이아웃 캐시 (ApplyLayout / 초기화에서만 갱신, 매 틱 cfg 조회 제거)
 local icon_size, step, row_step, two_rows = 26, 26, 26, true
@@ -148,6 +146,7 @@ end
 -- 활성 변화: OnAuraInstanceInfoSet/Cleared 훅 → dirty만 세우고 다음 프레임에 판정
 --           (훅 시점엔 IsShown이 아직 이전 값)
 local cdm_tracked_items = {} -- CDM item 프레임 -> 우리쪽 aura spellID (관심 항목만)
+local cdm_watch = false      -- 반짝임(glowAuraSpellID) 주문을 추적 중일 때만 true
 local cdm_hooked = {}        -- item 프레임 -> true (item당 훅 1회)
 
 local function cdm_match_aura_id(sid)
@@ -182,6 +181,7 @@ end
 
 -- item 훅 콜백 (정적 함수, 익명 클로저 없음)
 local function on_cdm_cooldown_id_set(item)
+    if not cdm_watch then return end
     local prev = cdm_tracked_items[item]
     update_cdm_item(item)
     -- 우리 대상으로 연결되거나 연결이 풀리면 글로우 재판정
@@ -202,6 +202,7 @@ end
 
 -- hooksecurefunc(viewer, "OnAcquireItemFrame") 콜백
 local function on_acquire_item_frame(_, item)
+    if not cdm_watch then return end
     hook_cdm_item(item)
     update_cdm_item(item)
 end
@@ -218,11 +219,13 @@ local function scan_cdm_viewer(viewer)
     end
 end
 
--- 로그인/특성 변경 시에만 호출 (주기 재스캔 없음)
+-- 로그인/특성 변경/목록 변경 시에만 호출 (주기 재스캔 없음)
 local function rescan_cdm_items()
+    if not cdm_watch then return end
     for item in pairs(cdm_tracked_items) do update_cdm_item(item) end
     scan_cdm_viewer(BuffIconCooldownViewer)
     scan_cdm_viewer(BuffBarCooldownViewer)
+    request_update()
 end
 
 local cdm_hooks_installed = false
@@ -231,7 +234,17 @@ local function init_cdm_hooks()
     cdm_hooks_installed = true
     if BuffIconCooldownViewer then pcall(hooksecurefunc, BuffIconCooldownViewer, "OnAcquireItemFrame", on_acquire_item_frame) end
     if BuffBarCooldownViewer then pcall(hooksecurefunc, BuffBarCooldownViewer, "OnAcquireItemFrame", on_acquire_item_frame) end
-    rescan_cdm_items()
+end
+
+-- 훅은 해제할 수 없으므로 처음 필요할 때 설치하고, 필요 없어지면 연결만 비움
+local function set_cdm_watch(enabled)
+    cdm_watch = enabled
+    if enabled then
+        init_cdm_hooks()
+        rescan_cdm_items()
+    else
+        wipe(cdm_tracked_items)
+    end
 end
 
 local function is_cdm_aura_active(auraSpellID)
@@ -304,7 +317,10 @@ end
 -- ==============================
 local function update_cooldown_icon(icon, entry)
     local spellID = entry.spellID
-    if not (C_SpellBook.IsSpellInSpellBook(spellID) or C_SpellBook.IsSpellKnown(spellID)) then
+    if known_dirty then
+        icon.cst_known = C_SpellBook.IsSpellInSpellBook(spellID) or C_SpellBook.IsSpellKnown(spellID)
+    end
+    if not icon.cst_known then
         if icon.glowOverlay then icon.glowOverlay:Update(false) end
         return false
     end
@@ -335,6 +351,8 @@ local function update_cooldown_icon(icon, entry)
 
     if entry.glowAuraSpellID then
         if not icon.glowOverlay then
+            -- PotionOverlayTemplate은 dodoActionbar(00 ActionBar.xml)에 있음 → dodoActionbar를 끄면 여기서 오류 발생
+            -- 항상 같이 켜서 쓰므로 의도적으로 그대로 둠
             icon.glowOverlay = CreateFrame("Frame", nil, icon, "PotionOverlayTemplate")
             icon.glowOverlay:SetAllPoints(icon)
             icon.glowOverlay:SetFrameLevel(icon:GetFrameLevel() + 3)
@@ -389,18 +407,12 @@ local function place_icon(icon, entry)
     row_counts[row] = row_counts[row] + 1
 end
 
--- 표시 구성이 바뀔 때만 재배치. 같은 열 안은 GROUP_ORDER 순 → 나머지 group은 데이터 순
+-- 표시 구성이 바뀔 때만 재배치. 같은 열 안은 설정창 주문 목록 순서
 local function relayout()
     layout_dirty = false
     row_counts[1], row_counts[2] = 0, 0
-    for g = 1, #GROUP_ORDER do
-        local group = GROUP_ORDER[g]
-        for i, entry in ipairs(active_spells) do
-            if entry.group == group and icons[i].cst_shown then place_icon(icons[i], entry) end
-        end
-    end
     for i, entry in ipairs(active_spells) do
-        if not ordered_group[entry.group] and icons[i].cst_shown then place_icon(icons[i], entry) end
+        if icons[i].cst_shown then place_icon(icons[i], entry) end
     end
     any_visible = row_counts[1] + row_counts[2] > 0
 end
@@ -420,6 +432,7 @@ local function update_visual()
             layout_dirty = true
         end
     end
+    known_dirty = false
     if layout_dirty then relayout() end
 end
 
@@ -460,6 +473,18 @@ local function update_tracker_running()
             init_frame:UnregisterEvent(STATE_EVENTS[i])
         end
     end
+    -- 버프형(type = "aura") 주문이 있을 때만 버프 이벤트 수신, 반짝임 주문이 있을 때만 CDM 감시
+    local has_aura, has_glow = false, false
+    for _, entry in ipairs(active_spells) do
+        if entry.type == "aura" then has_aura = true end
+        if entry.glowAuraSpellID then has_glow = true end
+    end
+    set_cdm_watch(tracker_running and has_glow)
+    if tracker_running and has_aura then
+        init_frame:RegisterUnitEvent("UNIT_AURA", "player")
+    else
+        init_frame:UnregisterEvent("UNIT_AURA")
+    end
     if tracker_running then
         request_update()
     else
@@ -472,9 +497,23 @@ end
 -- spec별 트래킹 목록 갱신
 -- ==============================
 local function setup_icons()
+    known_dirty = true
+    wipe(tracked_ids)
     for i, entry in ipairs(active_spells) do
+        tracked_ids[entry.spellID] = true
+        local baseID = C_Spell.GetBaseSpell(entry.spellID)
+        if baseID then tracked_ids[baseID] = true end
         if not icons[i] then create_icon(i) end
-        icons[i].icon:SetTexture(C_Spell.GetSpellTexture(entry.spellID))
+        local icon = icons[i]
+        icon.icon:SetTexture(C_Spell.GetSpellTexture(entry.spellID))
+        -- 슬롯의 주문이 바뀌면 이전 주문의 반짝임/중첩/쿨다운 표시 제거
+        if icon.cst_entry ~= entry then
+            icon.cst_entry = entry
+            if icon.glowOverlay then icon.glowOverlay:Update(false) end
+            icon.count:SetText("")
+            icon.has_count = false
+            icon.cooldown:Clear()
+        end
     end
     for i = #active_spells + 1, #icons do
         local icon = icons[i]
@@ -491,6 +530,7 @@ end
 -- dodoDB.cursorSpellTrackerCustom   = { [specID] = { { spellID = , group = }, ... } }
 -- 판정 규칙은 99 Options Preview.lua cst_is_disabled와 동일하게 유지
 local merged_spells = {}
+local spec_has_spells = false -- 현재 특성에 등록된 주문이 있는지 (꺼 둔 주문 포함)
 
 local function is_entry_disabled(disabled, entry)
     local v = disabled and disabled[entry.spellID]
@@ -535,6 +575,7 @@ local function build_active_spells(specID)
             end
         end
     end
+    spec_has_spells = (base and #base > 0) or (custom and #custom > 0) or false
     dodo.CursorSpellTrackerSortByOrder(merged_spells, specID)
     return merged_spells
 end
@@ -562,7 +603,6 @@ local function refresh_active_spells()
 
     spec_retry_count = 0
     active_spells = build_active_spells(specID)
-    rescan_cdm_items()
     if icon_holder then
         setup_icons()
         update_tracker_running()
@@ -597,7 +637,6 @@ local function initialize()
     icon_holder:SetFrameStrata("TOOLTIP")
     icon_holder:ClearAllPoints()
 
-    init_cdm_hooks()
     C_Timer.After(1, rescan_cdm_items) -- CDM 뷰어 초기화가 늦는 경우 대비 (OverlayCDM의 0.5s 지연과 동일 목적)
 
     set_events(dodo.CombatIsEnabled("enableCursorSpellTracker"))
@@ -607,9 +646,26 @@ end
 -- ==============================
 -- 이벤트 핸들러
 -- ==============================
-local function on_event(self, event)
-    -- 고빈도 이벤트 먼저: dirty만 세움 (페이로드 spellID는 secret 여부 불명확 → 미사용, 전체 재평가)
-    if event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_CHARGES" or event == "SPELLS_CHANGED" then
+-- 추적 중인 주문의 쿨다운 이벤트인지 (블리자드 CooldownViewer NeedsCooldownUpdate와 같은 기준)
+local function is_tracked_cooldown(spellID, baseSpellID)
+    -- nil = 전체 갱신 신호, secret이면 판정 불가 → 갱신
+    if issecretvalue(spellID) or issecretvalue(baseSpellID) or spellID == nil then return true end
+    if tracked_ids[spellID] then return true end
+    if baseSpellID and tracked_ids[baseSpellID] then
+        tracked_ids[spellID] = true -- 대체 주문 기억 (대체가 풀린 뒤 기본 ID 없이 오는 이벤트 대비)
+        return true
+    end
+    return false
+end
+
+local function on_event(self, event, spellID, baseSpellID)
+    -- 고빈도 이벤트 먼저: dirty만 세움
+    if event == "SPELL_UPDATE_COOLDOWN" then
+        if is_tracked_cooldown(spellID, baseSpellID) then request_update() end
+    elseif event == "SPELL_UPDATE_CHARGES" or event == "UNIT_AURA" then
+        request_update()
+    elseif event == "SPELLS_CHANGED" then
+        known_dirty = true
         request_update()
     elseif event == "PLAYER_LOGIN" then
         cached_scale = UIParent:GetEffectiveScale()
@@ -654,9 +710,9 @@ function dodo.CursorSpellTrackerApplyLayout()
     request_update()
 end
 
--- 미리보기용 현재 특성 추적 목록
+-- 미리보기용 현재 특성 추적 목록, 등록된 주문이 있는지 (전부 꺼 둔 경우 구분용)
 function dodo.CursorSpellTrackerGetActiveSpells()
-    return active_spells
+    return active_spells, spec_has_spells
 end
 
 -- 설정창 주문 목록 편집(끄기/추가/삭제) 후 현재 특성 목록 재구성

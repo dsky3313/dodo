@@ -37,16 +37,18 @@ local function update_stack_ticks(bar2Frame, maxStack)
         return
     end
 
-    if bar2Frame._lastMaxStack == maxStack then
+    local barWidth = bar2Frame:GetWidth()
+    local barHeight = bar2Frame:GetHeight()
+
+    if bar2Frame._lastMaxStack == maxStack and bar2Frame._lastTickWidth == barWidth and bar2Frame._lastTickHeight == barHeight then
         for i = 1, maxStack - 1 do
             if bar2Frame.ticks[i] then bar2Frame.ticks[i]:Show() end
         end
         return
     end
     bar2Frame._lastMaxStack = maxStack
-
-    local barWidth = bar2Frame:GetWidth()
-    local barHeight = bar2Frame:GetHeight()
+    bar2Frame._lastTickWidth = barWidth
+    bar2Frame._lastTickHeight = barHeight
 
     for i = 1, maxStack - 1 do
         if not bar2Frame.ticks[i] then

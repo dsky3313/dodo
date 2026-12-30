@@ -48,5 +48,4 @@
 			</Cooldown>
 		</Frames>
 	</Frame>
-	<Frame name="dodo_PrivateAuraAnchorTemplate" mixin="dodo_PrivateAuraAnchorMixin" virtual="true"/>
 </Ui>
